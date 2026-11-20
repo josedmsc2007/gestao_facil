@@ -22,7 +22,12 @@ digitação ou que nem existem (por exemplo, "dbdfgdfgdf"), e o mesmo município
 pode ficar escrito de várias formas. Isso atrapalha a leitura da listagem e,
 mais tarde, os relatórios por local.
 
-**Listagens (cards #002, #003, #004, #005 e #006):** hoje as listas mostram
+**Código do centro de custo (card #005):** hoje o centro de custo só tem nome,
+cidade, estado e endereço. A empresa não tem um campo para identificá-lo do
+seu jeito (por exemplo, o número do contrato ou da obra). A versão antiga do
+requisito previa um código opcional, que não entrou no #005.
+
+**Listagens (cards #002, #003, #004, #005, #006 e #008):** hoje as listas mostram
 todos os registros de uma vez, sem nenhuma forma de procurar. Conforme a
 empresa cadastra mais usuários, veículos e centros de custo, achar um registro
 específico fica lento.
@@ -36,6 +41,13 @@ senha, em que a senha é escrita duas vezes.
 desativar um Motorista que está com um veículo em uso. O veículo continua
 `EM_USO`, preso a uma pessoa que não consegue mais entrar no sistema, até que o
 Administrador lembre de encerrar a saída pelo painel de veículos em uso.
+
+**Login e nome de usuário (cards #001, #001.1, #002 e #003):** hoje o nome de
+usuário só é único dentro da própria empresa: o mesmo login (como `admin`)
+pode existir em empresas diferentes. Por isso o sistema precisa saber a
+empresa antes de conferir o usuário, e ela vem do endereço da empresa
+(`/{identificador}`) ou dos atalhos da tela de login. Quem não tem o endereço
+certo não consegue entrar, e cada empresa precisa de um endereço próprio.
 
 ## Requisitos funcionais
 
@@ -62,6 +74,19 @@ oculta.
 O sistema não deverá permitir desativar um Motorista que tenha uma saída de
 veículo em aberto (sem devolução registrada).
 
+**#010-RF06 – Nome de usuário único em todo o sistema**
+O nome de usuário (login) não poderá se repetir: dois usuários, mesmo de
+empresas diferentes, não poderão ter o mesmo nome de usuário.
+
+**#010-RF07 – Login direto pelo nome de usuário**
+O login deverá pedir só o nome de usuário e a senha. O sistema descobre
+sozinho a empresa do usuário, sem que ele precise saber ou escolher a empresa.
+O endereço da empresa e os atalhos de empresa deixam de existir.
+
+**#010-RF08 – Código opcional no centro de custo**
+O cadastro de centro de custo deverá ter um campo código, opcional, para a
+empresa identificar o centro de custo do seu jeito.
+
 ## Regras de negócio
 
 - **RN001** – A ordem dos campos passa a ser Estado e depois Cidade. A cidade
@@ -80,8 +105,10 @@ veículo em aberto (sem devolução registrada).
 - **RN006** – A lista de municípios fica dentro do sistema: o uso da tela não
   depende de consultar um serviço de terceiros.
 - **RN007** – A barra de pesquisa aparece nas listagens de usuários, veículos,
-  centros de custo, empresas (perfil Operador) e veículos em uso (painel do
-  Administrador). Telas com poucos registros por natureza não precisam dela.
+  centros de custo, empresas (perfil Operador), veículos em uso e manutenções
+  (painel do Administrador). Toda listagem nova que possa ter muitos registros
+  também nasce com a barra. Telas com poucos registros por natureza não
+  precisam dela.
 - **RN008** – A pesquisa ignora maiúsculas, minúsculas e acentos, e procura o
   texto em todas as colunas de texto que aparecem na linha da listagem (por
   exemplo, em veículos: nome, placa e RENAVAM). "obra norte", "OBRA NORTE" e
@@ -111,6 +138,42 @@ veículo em aberto (sem devolução registrada).
 - **RN017** – Segue o mesmo princípio já usado para o veículo (#004): o sistema
   não desativa o que está em uso, porque o status do veículo só muda por um
   fato real, a devolução, e nunca pela desativação de quem está com ele.
+- **RN018** – O nome de usuário é único em todo o sistema, e não só dentro da
+  empresa: não se repete entre empresas, contando usuários ativos e
+  desativados. A comparação ignora maiúsculas e minúsculas, como o login já
+  faz hoje.
+- **RN019** – A regra vale no cadastro de usuário (#003), no cadastro de
+  empresa com os dois administradores (#002), entre os dois administradores da
+  mesma empresa e para os Operadores. Nome já usado é recusado com uma
+  mensagem pronta, que não diz a que empresa ele pertence.
+- **RN020** – A regra vale também no banco de dados, e não só na tela: a
+  restrição única passa a ser sobre o nome de usuário sozinho, no lugar da que
+  hoje combina empresa e nome.
+- **RN021** – Cada usuário continua pertencendo a uma única empresa. Uma
+  pessoa que trabalhe em duas empresas precisa de um nome de usuário para cada
+  uma.
+- **RN022** – A tela de login pede só o nome de usuário e a senha. Não existe
+  campo de empresa, e a empresa não aparece nem é escolhida na tela.
+- **RN023** – A empresa é sempre descoberta pelo servidor, a partir do nome de
+  usuário digitado. Nada escondido na tela decide a empresa do login.
+- **RN024** – Nome de usuário inexistente e senha errada recebem a mesma
+  mensagem genérica de hoje (#001-RF04), sem revelar se o usuário existe nem a
+  que empresa ele pertence. Empresa inativa continua barrando o login, com a
+  mesma recusa de hoje.
+- **RN025** – O resto do login continua como no #001: bloqueio por tentativas,
+  aviso de tentativas restantes e troca obrigatória de senha temporária.
+- **RN026** – O endereço por empresa (`/{identificador}` e
+  `/{identificador}/login`) e os atalhos de empresa da tela de login (#001.1)
+  deixam de existir: todos entram pela mesma tela de login. O identificador da
+  empresa continua no cadastro de empresa e não muda neste card.
+- **RN027** – O bloqueio por tentativas passa a contar por nome de usuário
+  (que agora é único no sistema) e continua subindo em toda falha, exista o
+  usuário ou não, para não revelar quais usuários existem.
+- **RN028** – O código do centro de custo é opcional, texto livre de até 20
+  caracteres. Aparece no cadastro, na edição e na listagem, e a pesquisa
+  (RF03) também procura nele. O código não precisa ser único.
+- **RN029** – Centros de custo já cadastrados ficam com o código vazio e
+  continuam funcionando normalmente.
 
 ## Critérios de aceitação
 
@@ -126,8 +189,8 @@ veículo em aberto (sem devolução registrada).
 - [ ] A cidade gravada é o nome oficial do município
 - [ ] Um centro de custo antigo com cidade fora da lista aparece na
       listagem, e só salva a edição depois de a cidade ser escolhida na lista
-- [ ] As listagens de usuários, veículos, centros de custo, empresas e
-      veículos em uso têm uma barra de pesquisa
+- [ ] As listagens de usuários, veículos, centros de custo, empresas,
+      veículos em uso e manutenções têm uma barra de pesquisa
 - [ ] Pesquisar em maiúsculas, em minúsculas ou misturando mostra o mesmo
       resultado
 - [ ] A pesquisa encontra mesmo sem acento
@@ -147,12 +210,44 @@ veículo em aberto (sem devolução registrada).
 - [ ] Depois de a saída ser fechada, o Motorista pode ser desativado
 - [ ] Motorista sem saída em aberto continua sendo desativado normalmente
 - [ ] O veículo continua `EM_USO` enquanto a recusa estiver valendo
+- [ ] Sistema recusa cadastrar um usuário com nome já usado em qualquer outra
+      empresa
+- [ ] Sistema recusa nome de usuário repetido mesmo com letras maiúsculas ou
+      minúsculas diferentes
+- [ ] No cadastro de empresa, os dois administradores não podem ter o mesmo
+      nome de usuário, nem um nome já usado
+- [ ] A mensagem de nome repetido não revela a empresa que já usa o nome
+- [ ] A tela de login pede só o nome de usuário e a senha, sem campo de
+      empresa
+- [ ] Usuário e senha corretos entram direto na empresa do usuário
+- [ ] Usuário inexistente e senha errada recebem a mesma mensagem genérica
+- [ ] Usuário de empresa inativa continua sem conseguir entrar
+- [ ] O bloqueio por tentativas e a troca de senha temporária continuam
+      funcionando
+- [ ] O endereço por empresa e os atalhos de empresa não existem mais
+- [ ] O cadastro e a edição de centro de custo têm o campo código, opcional
+- [ ] É possível salvar o centro de custo sem preencher o código
+- [ ] O código aparece na listagem e a pesquisa encontra por ele
+- [ ] Centros de custo antigos continuam aparecendo, com o código vazio
 
 ## Impacto no modelo de dados
 
-Nenhuma coluna muda: `cidade` e `estado` continuam como texto na tabela
-`centro_custo`. A lista de municípios brasileiros (fonte: IBGE) passa a ser um
-arquivo de dados do sistema, não uma tabela nova.
+Nas melhorias de estado e cidade (RF01 e RF02), nenhuma coluna muda: `cidade` e
+`estado` continuam como texto na tabela `centro_custo`. A lista de municípios
+brasileiros (fonte: IBGE) passa a ser um arquivo de dados do sistema, não uma
+tabela nova.
 
 A pesquisa nas listagens (RF03), o ícone de olho nas senhas (RF04) e a recusa
 de desativação (RF05) não alteram o modelo de dados.
+
+O nome de usuário único (RF06) troca a restrição única da tabela `usuario`:
+sai a que combina `empresa_id` e `login` e entra uma só sobre `login`. Como o
+`ddl-auto=update` não remove restrições antigas, nos bancos que já existem a
+restrição antiga precisa ser removida à mão, e o Code deve entregar o comando
+pronto. Antes disso, é preciso resolver os usuários repetidos entre empresas
+(hoje, por exemplo, mais de uma empresa pode ter um `admin`). O login
+direto (RF07) não altera tabelas.
+
+O código do centro de custo (RF08) acrescenta a coluna `codigo` (texto de até
+20 caracteres, nula) à tabela `centro_custo`. Os registros antigos ficam com
+ela vazia.

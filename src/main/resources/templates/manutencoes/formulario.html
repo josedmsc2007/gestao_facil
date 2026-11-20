@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<!-- O título vem do controller: "Nova manutenção" ou "Editar manutenção". -->
+<head th:replace="~{fragmentos/layout :: cabeca(${tituloDaTela})}"></head>
+<body>
+
+<nav th:replace="~{fragmentos/barra :: barra(${logado})}"></nav>
+
+<main class="container py-4">
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+
+            <h1 class="h4 mb-3" th:text="${tituloDaTela}">Nova manutenção</h1>
+
+            <!-- Aviso de falta de internet, mostrado pelo script
+                 aviso-sem-conexao.js. -->
+            <div id="aviso-sem-conexao" class="alert alert-warning d-none" role="alert">
+                Sem conexão com a internet. Não é possível salvar agora, e nada foi
+                enviado. Quando o sinal voltar, toque no botão de novo.
+            </div>
+
+            <div class="alert alert-danger" role="alert" th:if="${erro}"
+                 th:text="${erro}">Ação recusada.</div>
+
+            <!-- Na edição, veículo e status só aparecem: não mudam aqui. -->
+            <div class="card mb-3" th:if="${manutencao != null}">
+                <div class="card-body">
+                    <p class="text-secondary small mb-1">Veículo</p>
+                    <p class="h5 mb-1" th:text="${manutencao.veiculo.nome}">Veículo</p>
+                    <p class="font-monospace mb-2"
+                       th:text="${manutencao.veiculo.placaFormatada}">ABC-1D23</p>
+                    <p class="mb-0">
+                        <span class="text-secondary">Status:</span>
+                        <span th:text="${manutencao.status.rotulo}">Agendada</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Sem veículo ativo não há o que cadastrar. -->
+            <div class="alert alert-secondary" role="alert"
+                 th:if="${manutencao == null and veiculos.isEmpty()}">
+                Nenhum veículo ativo na frota. Cadastre ou reative um veículo primeiro.
+            </div>
+
+            <!-- Sem id, envia para o cadastro; com id, para a edição. -->
+            <form th:object="${manutencaoForm}" method="post" data-exige-conexao
+                  th:action="${manutencao == null}
+                             ? @{/manutencoes}
+                             : @{/manutencoes/{id}/editar(id=${manutencao.id})}"
+                  th:unless="${manutencao == null and veiculos.isEmpty()}">
+
+                <div class="mb-3" th:if="${manutencao == null}">
+                    <label for="veiculoId" class="form-label">Veículo</label>
+                    <select id="veiculoId" th:field="*{veiculoId}"
+                            class="form-select form-select-lg"
+                            th:classappend="${#fields.hasErrors('veiculoId')} ? 'is-invalid'"
+                            required>
+                        <option value="">Escolha...</option>
+                        <option th:each="veiculo : ${veiculos}"
+                                th:value="${veiculo.id}"
+                                th:text="|${veiculo.nome} (${veiculo.placaFormatada})|">
+                            Veículo (ABC-1D23)
+                        </option>
+                    </select>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('veiculoId')}"
+                         th:errors="*{veiculoId}">Erro</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="tipo" class="form-label">Tipo</label>
+                    <select id="tipo" th:field="*{tipo}"
+                            class="form-select form-select-lg"
+                            th:classappend="${#fields.hasErrors('tipo')} ? 'is-invalid'"
+                            required>
+                        <option value="">Escolha...</option>
+                        <option th:each="tipo : ${tipos}"
+                                th:value="${tipo}"
+                                th:text="${tipo.rotulo}">Preventiva</option>
+                    </select>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('tipo')}"
+                         th:errors="*{tipo}">Erro</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="dataPrevista" class="form-label">Data prevista</label>
+                    <!-- Pode ser passada, para registrar o que já aconteceu. -->
+                    <input type="date" id="dataPrevista" th:field="*{dataPrevista}"
+                           class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('dataPrevista')} ? 'is-invalid'"
+                           required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('dataPrevista')}"
+                         th:errors="*{dataPrevista}">Erro</div>
+                </div>
+
+                <div class="mb-3" th:if="${manutencao == null}">
+                    <label for="status" class="form-label">Status</label>
+                    <select id="status" th:field="*{status}"
+                            class="form-select form-select-lg"
+                            th:classappend="${#fields.hasErrors('status')} ? 'is-invalid'"
+                            required>
+                        <option value="">Escolha...</option>
+                        <option th:each="opcao : ${statusPossiveis}"
+                                th:value="${opcao}"
+                                th:text="${opcao.rotulo}">Agendada</option>
+                    </select>
+                    <div class="form-text">
+                        Em andamento coloca o veículo em manutenção.
+                    </div>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('status')}"
+                         th:errors="*{status}">Erro</div>
+                </div>
+
+                <div class="mb-3" th:if="${manutencao == null}">
+                    <label for="dataConclusao" class="form-label">
+                        Data de conclusão
+                        <span class="text-secondary fw-normal">(só se já foi concluída)</span>
+                    </label>
+                    <input type="date" id="dataConclusao" th:field="*{dataConclusao}"
+                           class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('dataConclusao')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('dataConclusao')}"
+                         th:errors="*{dataConclusao}">Erro</div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="custo" class="form-label">
+                        Custo (R$) <span class="text-secondary fw-normal">(opcional)</span>
+                    </label>
+                    <!-- Campo de texto para aceitar vírgula no celular. -->
+                    <input type="text" id="custo" th:field="*{custo}"
+                           class="form-control form-control-lg"
+                           inputmode="decimal" autocomplete="off" placeholder="350,00"
+                           th:classappend="${#fields.hasErrors('custo')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('custo')}"
+                         th:errors="*{custo}">Erro</div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary btn-lg py-3">Salvar</button>
+                    <a th:href="@{/manutencoes}" class="btn btn-outline-secondary btn-lg">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+
+            <a th:href="@{/manutencoes}" class="btn btn-link px-0"
+               th:if="${manutencao == null and veiculos.isEmpty()}">Voltar</a>
+
+        </div>
+    </div>
+
+</main>
+
+<script th:src="@{/js/aviso-sem-conexao.js}"></script>
+
+</body>
+</html>

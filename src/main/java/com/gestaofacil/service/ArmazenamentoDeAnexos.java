@@ -18,7 +18,7 @@ import java.util.UUID;
  *
  * ESTA CLASSE SO SABE DE DISCO
  * Ela nao conhece regra de negocio, nao conhece o banco e nao decide o que
- * pode ser enviado - quem faz isso e o AnexoUsuarioService. Aqui so entra o
+ * pode ser enviado - quem faz isso e o RegrasDeAnexo. Aqui so entra o
  * "onde" e o "como" gravar, ler e apagar. Separar assim permite testar as
  * regras sem tocar no disco, e trocar o disco por outro lugar (um servidor de
  * arquivos, por exemplo) mexendo num arquivo so.
@@ -57,7 +57,7 @@ public class ArmazenamentoDeAnexos {
      * mandou nao entra aqui de forma alguma - e por isso que um arquivo
      * chamado "../../../application.properties" nao consegue sair da pasta.
      *
-     * @param extensao a extensao ja conferida pelo AnexoUsuarioService
+     * @param extensao a extensao ja conferida pelo RegrasDeAnexo
      *                 (".pdf", ".jpg" ou ".png")
      */
     public String gravar(MultipartFile arquivo, Long empresaId, String extensao) {

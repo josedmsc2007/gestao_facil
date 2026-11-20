@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/layout :: cabeca('Concluir manutenção')}"></head>
+<body>
+
+<nav th:replace="~{fragmentos/barra :: barra(${logado})}"></nav>
+
+<main class="container py-4">
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+
+            <h1 class="h4 mb-3">Concluir manutenção</h1>
+
+            <p class="text-secondary"
+               th:if="${manutencao.status.name() == 'EM_ANDAMENTO'}">
+                Ao concluir, o veículo volta a ficar disponível.
+            </p>
+            <p class="text-secondary"
+               th:unless="${manutencao.status.name() == 'EM_ANDAMENTO'}">
+                Esta manutenção ainda não foi iniciada. Concluir não muda a situação do
+                veículo.
+            </p>
+
+            <div id="aviso-sem-conexao" class="alert alert-warning d-none" role="alert">
+                Sem conexão com a internet. Não é possível salvar agora, e nada foi
+                enviado. Quando o sinal voltar, toque no botão de novo.
+            </div>
+
+            <div class="alert alert-danger" role="alert" th:if="${erro}"
+                 th:text="${erro}">Ação recusada.</div>
+
+            <!-- Estes dados só são mostrados: aqui eles não mudam. -->
+            <div class="card mb-3">
+                <div class="card-body">
+                    <p class="text-secondary small mb-1">Veículo</p>
+                    <p class="h5 mb-1" th:text="${manutencao.veiculo.nome}">Veículo</p>
+                    <p class="font-monospace mb-3"
+                       th:text="${manutencao.veiculo.placaFormatada}">ABC-1D23</p>
+
+                    <p class="mb-1">
+                        <span class="text-secondary">Tipo:</span>
+                        <span th:text="${manutencao.tipo.rotulo}">Preventiva</span>
+                    </p>
+                    <p class="mb-1">
+                        <span class="text-secondary">Status:</span>
+                        <span th:text="${manutencao.status.rotulo}">Em andamento</span>
+                    </p>
+                    <p class="mb-0">
+                        <span class="text-secondary">Data prevista:</span>
+                        <span th:text="${#temporals.format(manutencao.dataPrevista, 'dd/MM/yyyy')}">
+                            01/10/2026
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <form th:object="${conclusaoForm}" data-exige-conexao
+                  th:action="@{/manutencoes/{id}/concluir(id=${manutencao.id})}" method="post">
+
+                <div class="mb-3">
+                    <label for="dataConclusao" class="form-label">Data de conclusão</label>
+                    <input type="date" id="dataConclusao" th:field="*{dataConclusao}"
+                           class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('dataConclusao')} ? 'is-invalid'"
+                           required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('dataConclusao')}"
+                         th:errors="*{dataConclusao}">Erro</div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="custo" class="form-label">
+                        Custo (R$) <span class="text-secondary fw-normal">(opcional)</span>
+                    </label>
+                    <!-- Já vem com o custo cadastrado. Campo de texto para
+                         aceitar vírgula no celular. -->
+                    <input type="text" id="custo" th:field="*{custo}"
+                           class="form-control form-control-lg"
+                           inputmode="decimal" autocomplete="off" placeholder="350,00"
+                           th:classappend="${#fields.hasErrors('custo')} ? 'is-invalid'">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('custo')}"
+                         th:errors="*{custo}">Erro</div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-success btn-lg py-3">
+                        Concluir manutenção
+                    </button>
+                    <a th:href="@{/manutencoes}" class="btn btn-outline-secondary btn-lg">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+</main>
+
+<script th:src="@{/js/aviso-sem-conexao.js}"></script>
+
+</body>
+</html>

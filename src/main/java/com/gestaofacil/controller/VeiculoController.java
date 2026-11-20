@@ -215,8 +215,10 @@ public class VeiculoController {
     /**
      * #004-RF03: devolve o veiculo a circulacao, como DISPONIVEL.
      *
-     * Nao tem regra nenhuma para conferir: reativar so aumenta o numero de
-     * veiculos disponiveis.
+     * So o veiculo INATIVO e reativado. A tela so mostra o botao para ele,
+     * mas um POST enviado a mao num veiculo EM_USO ou EM_MANUTENCAO o poria
+     * DISPONIVEL com o motorista na rua ou com a manutencao aberta - um
+     * status calculado apagado (regra 2). Ver VeiculoService.podeSerReativado.
      */
     @PostMapping("/{id}/ativar")
     public String ativar(@PathVariable Long id,
@@ -224,6 +226,16 @@ public class VeiculoController {
                          RedirectAttributes atributos) {
 
         Veiculo veiculo = buscarNaEmpresa(id, logado);
+
+        if (!veiculoService.podeSerReativado(veiculo)) {
+            atributos.addFlashAttribute("erro",
+                    "O veículo " + veiculo.getNome() + " está "
+                            + veiculo.getStatus().getRotulo().toLowerCase()
+                            + " e não precisa ser reativado. Só um veículo inativo pode"
+                            + " voltar para a frota.");
+            return "redirect:/veiculos";
+        }
+
         veiculoService.ativar(id, logado.getEmpresaId());
 
         atributos.addFlashAttribute("mensagem",

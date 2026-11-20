@@ -384,6 +384,53 @@ class VeiculoCadastroTests {
     }
 
     /**
+     * O botao Ativar so aparece para o veiculo INATIVO. Este teste manda o
+     * POST a mao, como alguem que digitasse o endereco, nos outros tres
+     * status: nenhum pode virar DISPONIVEL por aqui (regra 2).
+     */
+    @Test
+    @DisplayName("Regra 2: POST forjado de reativacao em veiculo que nao esta inativo e recusado")
+    void reativarSoVeiculoInativo() throws Exception {
+
+        for (StatusVeiculo status : new StatusVeiculo[]{
+                StatusVeiculo.EM_USO, StatusVeiculo.EM_MANUTENCAO, StatusVeiculo.DISPONIVEL}) {
+
+            Veiculo veiculo = criarVeiculo(alfa, "Caminhão " + status,
+                    "ABC" + status.ordinal() + "D23", "0012345678" + status.ordinal());
+            veiculo.setStatus(status);
+            veiculoRepository.save(veiculo);
+
+            mockMvc.perform(post("/veiculos/" + veiculo.getId() + "/ativar")
+                            .with(csrf())
+                            .with(comoUsuario(adminAlfa, alfa)))
+                    .andExpect(redirectedUrl("/veiculos"))
+                    .andExpect(flash().attribute("erro",
+                            containsString("Só um veículo inativo pode voltar")))
+                    .andExpect(flash().attributeCount(1));
+
+            assertEquals(status,
+                    veiculoRepository.findById(veiculo.getId()).orElseThrow().getStatus(),
+                    "o status " + status + " nao pode mudar");
+        }
+    }
+
+    @Test
+    @DisplayName("Regra 1: reativar veiculo de outra empresa responde 404")
+    void naoReativaVeiculoDeOutraEmpresa() throws Exception {
+
+        caminhaoDaBeta.setStatus(StatusVeiculo.INATIVO);
+        veiculoRepository.save(caminhaoDaBeta);
+
+        mockMvc.perform(post("/veiculos/" + caminhaoDaBeta.getId() + "/ativar")
+                        .with(csrf())
+                        .with(comoUsuario(adminAlfa, alfa)))
+                .andExpect(status().isNotFound());
+
+        assertEquals(StatusVeiculo.INATIVO,
+                veiculoRepository.findById(caminhaoDaBeta.getId()).orElseThrow().getStatus());
+    }
+
+    /**
      * Decisao da implementacao, nao escrita no card: o veiculo que esta na rua
      * ou na oficina nao pode ser desativado, porque isso apagaria um status
      * CALCULADO (regra 2 do projeto). Ver VeiculoService.podeSerDesativado.

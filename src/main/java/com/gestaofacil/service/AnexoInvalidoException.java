@@ -7,7 +7,7 @@ package com.gestaofacil.service;
  * As regras do anexo nao cabem num BindingResult: nao existe "campo do
  * formulario" com erro - o problema e o arquivo inteiro. E tambem nao cabem
  * num if espalhado pelo controller, porque valem para qualquer tela que um dia
- * receba anexo (a manutencao do veiculo tera a sua, no card de manutencoes).
+ * receba anexo (a manutencao do veiculo, desde o #008, usa a mesma).
  *
  * Entao o service recusa lancando esta excecao, com a mensagem ja pronta para
  * o funcionario ler, e o controller so a transforma em aviso na tela. Herdar

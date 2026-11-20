@@ -11,8 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -21,33 +19,18 @@ import java.util.Optional;
  * Esta classe decide o que pode entrar; quem mexe no disco e o
  * ArmazenamentoDeAnexos. Como em todo service do projeto, o empresaId do
  * usuario logado entra em cada metodo e vai junto para a consulta.
+ *
+ * A conferencia de tipo e tamanho (#003-RN012) mora no RegrasDeAnexo desde o
+ * card #008, porque vale tambem para os anexos de manutencao.
  */
 @Service
 public class AnexoUsuarioService {
 
-    /** #003-RN012: 5 MB por arquivo, em bytes. */
-    public static final long TAMANHO_MAXIMO_EM_BYTES = 5L * 1024 * 1024;
-
     /**
-     * #003-RN012: os unicos tipos aceitos, ligando a extensao ao tipo que sera
-     * gravado na ficha do anexo.
-     *
-     * O TIPO VEM DESTA TABELA, NAO DO NAVEGADOR
-     * O navegador manda junto um "content type", mas ele e apenas uma
-     * informacao do lado de fora: da para altera-la com qualquer ferramenta, e
-     * navegadores diferentes mandam valores diferentes para o mesmo .jpg. Por
-     * isso a conferencia olha a EXTENSAO e o tipo gravado sai daqui. Assim o
-     * campo tipo_conteudo so pode conter um destes tres valores, e o download
-     * nunca devolve um arquivo dizendo ser outra coisa.
+     * #003-RN012: 5 MB por arquivo. O valor mora no RegrasDeAnexo; este nome
+     * continua existindo porque os testes do #003 o usam.
      */
-    private static final Map<String, String> TIPOS_ACEITOS = Map.of(
-            ".pdf", "application/pdf",
-            ".jpg", "image/jpeg",
-            ".jpeg", "image/jpeg",
-            ".png", "image/png");
-
-    private static final String MENSAGEM_TIPO =
-            "Só é possível anexar arquivos PDF, JPG ou PNG.";
+    public static final long TAMANHO_MAXIMO_EM_BYTES = RegrasDeAnexo.TAMANHO_MAXIMO_EM_BYTES;
 
     private final AnexoUsuarioRepository anexoRepository;
     private final UsuarioRepository usuarioRepository;
@@ -91,16 +74,16 @@ public class AnexoUsuarioService {
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa não encontrada."));
 
-        String extensao = conferirRegrasDoArquivo(arquivo);
+        String extensao = RegrasDeAnexo.conferirArquivo(arquivo);
 
         String nomeArmazenado = armazenamento.gravar(arquivo, empresaId, extensao);
 
         AnexoUsuario anexo = new AnexoUsuario(
                 empresa,
                 dono,
-                nomeParaExibir(arquivo.getOriginalFilename()),
+                RegrasDeAnexo.nomeParaExibir(arquivo.getOriginalFilename()),
                 nomeArmazenado,
-                TIPOS_ACEITOS.get(extensao),
+                RegrasDeAnexo.tipoDeConteudo(extensao),
                 arquivo.getSize());
 
         return anexoRepository.save(anexo);
@@ -143,53 +126,5 @@ public class AnexoUsuarioService {
 
         anexoRepository.delete(anexo);
         armazenamento.apagar(empresaId, nomeArmazenado);
-    }
-
-    /**
-     * #003-RN012: tipo e tamanho.
-     *
-     * @return a extensao aceita (com o ponto), que o chamador usa para gravar
-     *         o arquivo e para descobrir o tipo de conteudo
-     */
-    private String conferirRegrasDoArquivo(MultipartFile arquivo) {
-
-        if (arquivo == null || arquivo.isEmpty()) {
-            throw new AnexoInvalidoException("Escolha um arquivo para anexar.");
-        }
-
-        if (arquivo.getSize() > TAMANHO_MAXIMO_EM_BYTES) {
-            throw new AnexoInvalidoException(
-                    "O arquivo tem mais de 5 MB. Envie um arquivo menor "
-                            + "ou tire uma foto com qualidade mais baixa.");
-        }
-
-        String nome = arquivo.getOriginalFilename();
-        if (nome == null || !nome.contains(".")) {
-            throw new AnexoInvalidoException(MENSAGEM_TIPO);
-        }
-
-        // toLowerCase com Locale.ROOT: sem isso, num computador configurado em
-        // turco, "I".toLowerCase() vira outra letra e ".JPG" deixaria de bater.
-        String extensao = nome.substring(nome.lastIndexOf('.')).toLowerCase(Locale.ROOT);
-
-        if (!TIPOS_ACEITOS.containsKey(extensao)) {
-            throw new AnexoInvalidoException(MENSAGEM_TIPO);
-        }
-
-        return extensao;
-    }
-
-    /**
-     * O nome original, limpo para caber na coluna nome_original.
-     *
-     * Alguns navegadores antigos mandam o caminho inteiro
-     * ("C:\Users\joao\Documentos\cnh.pdf") em vez de so o nome, e um nome
-     * enorme estouraria os 255 caracteres da coluna. Este nome so e usado para
-     * exibir e para sugerir o nome no download - nunca para gravar no disco.
-     */
-    private String nomeParaExibir(String nomeEnviado) {
-        String nome = nomeEnviado.substring(
-                Math.max(nomeEnviado.lastIndexOf('/'), nomeEnviado.lastIndexOf('\\')) + 1);
-        return nome.length() > 255 ? nome.substring(nome.length() - 255) : nome;
     }
 }

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/layout :: cabeca('Manutenções')}"></head>
+<body>
+
+<nav th:replace="~{fragmentos/barra :: barra(${logado})}"></nav>
+
+<main class="container py-4">
+
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <h1 class="h4 mb-0">Manutenções</h1>
+        <a th:href="@{/manutencoes/nova}" class="btn btn-primary">Nova manutenção</a>
+    </div>
+
+    <p class="text-secondary">
+        Manutenções dos veículos de
+        <strong th:text="${logado.empresaNome}">Empresa</strong>. Quando uma manutenção
+        está em andamento, o veículo fica em manutenção e não pode sair.
+    </p>
+
+    <div class="alert alert-success" role="alert" th:if="${mensagem}"
+         th:text="${mensagem}">Manutenção registrada.</div>
+
+    <div class="alert alert-danger" role="alert" th:if="${erro}"
+         th:text="${erro}">Ação recusada.</div>
+
+    <div class="alert alert-secondary" role="alert" th:if="${manutencoes.isEmpty()}">
+        Nenhuma manutenção registrada.
+    </div>
+
+    <div class="table-responsive" th:unless="${manutencoes.isEmpty()}">
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Veículo</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Data prevista</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="text-end">Custo</th>
+                <th scope="col"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="manutencao : ${manutencoes}">
+                <td>
+                    <span th:text="${manutencao.veiculo.nome}">Nome do veículo</span>
+                    <small class="d-block font-monospace text-secondary"
+                           th:text="${manutencao.veiculo.placaFormatada}">ABC-1D23</small>
+                </td>
+                <td th:text="${manutencao.tipo.rotulo}">Preventiva</td>
+                <td th:text="${#temporals.format(manutencao.dataPrevista, 'dd/MM/yyyy')}">
+                    01/10/2026
+                </td>
+                <td>
+                    <span class="badge text-bg-secondary"
+                          th:if="${manutencao.status.name() == 'AGENDADA'}"
+                          th:text="${manutencao.status.rotulo}">Agendada</span>
+                    <span class="badge text-bg-warning"
+                          th:if="${manutencao.status.name() == 'EM_ANDAMENTO'}"
+                          th:text="${manutencao.status.rotulo}">Em andamento</span>
+                    <span class="badge text-bg-success"
+                          th:if="${manutencao.status.name() == 'CONCLUIDA'}"
+                          th:text="${manutencao.status.rotulo}">Concluída</span>
+                    <small class="d-block text-secondary" th:if="${manutencao.dataConclusao}"
+                           th:text="|em ${#temporals.format(manutencao.dataConclusao, 'dd/MM/yyyy')}|">
+                        em 05/10/2026
+                    </small>
+                </td>
+                <td class="text-end">
+                    <span th:if="${manutencao.custo}"
+                          th:text="|R$ ${#numbers.formatDecimal(manutencao.custo, 1, 'POINT', 2, 'COMMA')}|">
+                        R$ 350,00
+                    </span>
+                    <span class="text-secondary" th:unless="${manutencao.custo}">—</span>
+                </td>
+                <td>
+                    <!-- Os botões mudam conforme o status. Concluída só
+                         recebe anexos. -->
+                    <div class="d-flex flex-wrap gap-1 justify-content-end">
+
+                        <a th:unless="${manutencao.concluida}"
+                           th:href="@{/manutencoes/{id}/editar(id=${manutencao.id})}"
+                           class="btn btn-sm btn-outline-primary">Editar</a>
+
+                        <!-- Iniciar muda dados, por isso é um formulário e não
+                             um link. -->
+                        <form th:if="${manutencao.status.name() == 'AGENDADA'}"
+                              th:action="@{/manutencoes/{id}/iniciar(id=${manutencao.id})}"
+                              method="post" class="m-0"
+                              onsubmit="return confirm('Iniciar esta manutenção? O veículo ficará em manutenção.');">
+                            <button type="submit" class="btn btn-sm btn-outline-warning">
+                                Iniciar
+                            </button>
+                        </form>
+
+                        <!-- Este link só abre a tela de confirmação. -->
+                        <a th:unless="${manutencao.concluida}"
+                           th:href="@{/manutencoes/{id}/concluir(id=${manutencao.id})}"
+                           class="btn btn-sm btn-outline-success">Concluir</a>
+
+                        <a th:href="@{/manutencoes/{id}/anexos(id=${manutencao.id})}"
+                           class="btn btn-sm btn-outline-secondary">Anexos</a>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <a th:href="@{/painel}" class="btn btn-link px-0">Voltar ao painel</a>
+
+</main>
+
+</body>
+</html>

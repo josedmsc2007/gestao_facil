@@ -21,7 +21,7 @@ entregues ao cliente e ao professor — não os edite.
 
 ## Estado atual
 
-**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006 e #007, com 257 testes.**
+**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007 e #008, com 311 testes.**
 O #002 foi feito depois do #003, fora da ordem dos números.
 
 - **#001 e #001.1, login:** autenticação com isolamento por empresa, bloqueio
@@ -40,7 +40,10 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   barra o login de todos os usuários da empresa; nova senha para Administrador
   (`/empresas/{id}/administradores`)
 - **#004, veículos** (`/veiculos`, só Administrador): cadastro e edição de
-  nome, ano, placa, RENAVAM e tipo de combustível; desativação e reativação.
+  nome, ano, placa, RENAVAM e tipo de combustível; desativação e reativação
+  (só de veículo `INATIVO`, conferido por `VeiculoService.podeSerReativado`:
+  um POST forjado num `EM_USO`, `EM_MANUTENCAO` ou `DISPONIVEL` é recusado
+  com mensagem e o status não muda).
   O status **não aparece no formulário**: o veículo nasce `DISPONIVEL` e o
   `VeiculoForm` não tem esse campo (regra 2). Placa e RENAVAM são únicos por
   empresa e normalizados antes de gravar (`service/FormatoDeVeiculo`): placa
@@ -102,6 +105,26 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   aceitam vírgula ou ponto (`controller/form/DecimalComVirgulaEditor`, ligado
   só no `@InitBinder` desse controller). O link fica em `/lancamentos`, com ou
   sem veículo em aberto
+- **#008, manutenções** (`/manutencoes/**`, só Administrador,
+  `ManutencaoController`): lista com os botões conforme o status (Editar,
+  Iniciar, Concluir, Anexos); cadastro (`/manutencoes/nova`) com veículo
+  ativo, tipo, data prevista, status, custo opcional (vírgula ou ponto) e
+  data de conclusão só para `CONCLUIDA`; edição de tipo, data prevista e
+  custo (`ManutencaoEdicaoForm`, sem veículo nem status); `POST
+  /{id}/iniciar`; e `GET/POST /{id}/concluir`, tela de confirmação no molde
+  do encerramento de saída, com a data de hoje e o custo cadastrado
+  (editável, gravado junto com a conclusão pelo `Manutencao.concluir`). As regras ficam no
+  `ManutencaoService`, com `LancamentoRecusadoException`: `EM_ANDAMENTO`
+  (cadastro ou Iniciar) só com o veículo `DISPONIVEL` e sem outra em
+  andamento, e põe o veículo `EM_MANUTENCAO`
+  (`VeiculoService.marcarComoEmManutencao`); concluir uma `EM_ANDAMENTO` o
+  devolve a `DISPONIVEL` (`marcarComoDisponivelAposManutencao`, que só mexe
+  em quem está `EM_MANUTENCAO`); concluir uma `AGENDADA` não mexe no
+  veículo. O status da manutenção só avança, pelos métodos `iniciar()` e
+  `concluir()` da entidade; `CONCLUIDA` não é editada (o controller volta
+  para a lista com `erro`). Anexos em `/manutencoes/{id}/anexos`
+  (`AnexoManutencaoController`), em qualquer status, sem remoção. Botão
+  "Manutenções" no `/painel`
 - **Carga inicial** (`config/CargaInicial`), em duas etapas independentes:
   - empresa reservada `gestao-facil` com três Operadores (`jose.lopes`,
     `victor.ruan`, `leonardo.silva`, senha `operador12345`, com troca
@@ -112,11 +135,9 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 
 **Ainda não existe:**
 
-- as entidades e telas de manutenção e anexo de manutenção (#008)
 - tela que liste o histórico de abastecimentos (#009). Também não há edição
   nem exclusão de abastecimento
-- a transição de status do veículo para `EM_MANUTENCAO` (#008). Hoje existem
-  `DISPONIVEL`, `EM_USO` e `INATIVO` na prática
+- exclusão e cancelamento de manutenção, e remoção de anexo de manutenção
 - tela que mostre o histórico das saídas já fechadas. `usuario_devolucao_id`
   e `data_registro_devolucao` são gravados, mas ainda não aparecem em tela
   nenhuma: ficam para os relatórios
@@ -126,8 +147,9 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 - derrubar a sessão de quem já está logado quando a empresa é inativada. A
   inativação barra o **próximo** login e não a sessão aberta
 
-**Provisório, será substituído pelos próximos cards:** a tela `/painel`
-(administrador), que existe só para o redirecionamento por perfil ter destino.
+**Provisório:** a tela `/painel` (administrador) é só uma lista de botões
+para as telas dele; o aviso de "em construção" saiu no #008. Os relatórios
+(#009) entram nela.
 
 **Divergências a resolver com o PO:**
 
@@ -143,6 +165,9 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 - #007: a quilometragem **não** é comparada com a dos abastecimentos
   anteriores do veículo (o card não tem essa regra), então um km menor que o
   último é aceito. Também não há limite de quanto para trás a data pode ir.
+- #008: não existe status de cancelada. Manutenção cadastrada por engano só
+  pode ser editada (enquanto não concluída) ou concluída. A data de
+  conclusão não é comparada com a data prevista.
 
 ## Regras que o código precisa garantir
 
@@ -180,8 +205,7 @@ Toda tabela, exceto `empresa`, tem `empresa_id`. O detalhamento dos campos está
 em `Modelo_de_Dados_Gestao_Facil.pdf` (atenção: o PDF usa fontes embutidas e
 não é legível por extração automática de texto).
 
-Existem hoje `empresa`, `usuario`, `anexo_usuario`, `veiculo`, `centro_custo`,
-`uso_veiculo` e `abastecimento`.
+As nove existem.
 
 `veiculo` nasceu no #004 com `empresa_id`, `nome`, `ano`, `renavam`, `placa`,
 `tipo_combustivel` e `status`. Ela **não tem** o campo `ativo` das outras: o
@@ -210,6 +234,18 @@ identificador local, porque não há lançamento offline (#006-RN006).
 (inteiro), `litros` (`numeric(10,3)`), `valor` (`numeric(10,2)`), `posto`
 (opcional, até 120) e `data_registro`, preenchida pelo construtor. A linha
 não muda depois de gravada: não há edição.
+
+`manutencao` nasceu no #008 com `empresa_id`, `veiculo_id`, `tipo`
+(`TipoManutencao`: `PREVENTIVA`, `CORRETIVA`), `data_prevista` e
+`data_conclusao` (`LocalDate`; a segunda nula até concluir), `custo`
+(`numeric(10,2)`, opcional), `status` (`StatusManutencao`: `AGENDADA`,
+`EM_ANDAMENTO`, `CONCLUIDA`) e `data_registro` (construtor,
+`updatable=false`). Como em `uso_veiculo`, é uma linha só do agendamento à
+conclusão. Não guarda quem lançou (o card não pede).
+
+`anexo_manutencao` nasceu no #008 no molde de `anexo_usuario`, trocando
+`usuario_id` por `manutencao_id`: `empresa_id`, `nome_original`,
+`nome_armazenado`, `tipo_conteudo`, `tamanho` e `data_registro`.
 
 Colunas acrescentadas pelos cards às tabelas que já existiam:
 
@@ -305,6 +341,16 @@ só a **comparação** ignora a caixa (`existsByEmpresaIdAndNomeIgnoreCase`).
   celulares não deixam digitar vírgula em `type="number"`). Quem lê a vírgula
   é o `DecimalComVirgulaEditor`, registrado no `@InitBinder` do controller.
   Só data, sem hora (abastecimento), é `LocalDate` com `<input type="date">`.
+- **Volta a `DISPONIVEL` só a partir do status esperado.** Cada origem tem
+  seu método no `VeiculoService` (`marcarComoDisponivel` para `EM_USO`,
+  `marcarComoDisponivelAposManutencao` para `EM_MANUTENCAO`), os dois sobre
+  o mesmo `voltarParaDisponivel`. Assim uma devolução não tira o veículo da
+  oficina, e uma conclusão não reativa um `INATIVO`.
+- **Anexo de qualquer tela** confere tipo e tamanho por
+  `service/RegrasDeAnexo` (métodos estáticos, mesmas mensagens do #003),
+  grava pelo `ArmazenamentoDeAnexos` e baixa por
+  `controller/RespostaDeDownload`. Só o service e a entidade de cada anexo
+  são próprios.
 - **Tela que exige conexão** inclui a caixa `id="aviso-sem-conexao"`, marca o
   formulário com `data-exige-conexao` e carrega `js/aviso-sem-conexao.js`,
   que também desliga o botão depois do primeiro toque.

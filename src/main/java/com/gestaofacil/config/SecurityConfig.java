@@ -118,6 +118,10 @@ public class SecurityConfig {
                         // saida (#006), sem poder cadastrar nem alterar.
                         .requestMatchers("/centros-de-custo/**").hasRole("ADMINISTRADOR")
 
+                        // #008-RN005: manutencoes e os anexos delas, so o
+                        // Administrador.
+                        .requestMatchers("/manutencoes/**").hasRole("ADMINISTRADOR")
+
                         // Todo o resto: so os perfis DA EMPRESA.
                         //
                         // Ate o card #002 esta linha era

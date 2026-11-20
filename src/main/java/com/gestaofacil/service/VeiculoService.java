@@ -111,10 +111,17 @@ public class VeiculoService {
      * desativado. O motivo e a regra 2: o status descreve a situacao de
      * AGORA. Um veiculo inativo nao esta com motorista nenhum e nao tem
      * manutencao correndo, entao "disponivel" e a unica resposta verdadeira.
+     *
+     * Quem confere SE pode reativar e o controller, com a mensagem
+     * (ver podeSerReativado). A conferencia repetida aqui e so a ultima
+     * barreira: este metodo nunca troca um status calculado.
      */
     @Transactional
     public void ativar(Long veiculoId, Long empresaId) {
         Veiculo veiculo = buscarNaEmpresa(veiculoId, empresaId);
+        if (!podeSerReativado(veiculo)) {
+            throw new IllegalStateException("Só um veículo inativo pode ser reativado.");
+        }
         veiculo.setStatus(StatusVeiculo.DISPONIVEL);
         veiculoRepository.save(veiculo);
     }
@@ -140,6 +147,17 @@ public class VeiculoService {
     public boolean podeSerDesativado(Veiculo veiculo) {
         return veiculo.getStatus() == StatusVeiculo.DISPONIVEL
                 || veiculo.getStatus() == StatusVeiculo.INATIVO;
+    }
+
+    /**
+     * O veiculo pode ser reativado agora? So quando esta INATIVO.
+     *
+     * Reativar um EM_USO ou EM_MANUTENCAO apagaria um status calculado
+     * (regra 2): o veiculo apareceria DISPONIVEL com o motorista na rua ou
+     * com a manutencao em andamento. Um DISPONIVEL nao tem o que reativar.
+     */
+    public boolean podeSerReativado(Veiculo veiculo) {
+        return veiculo.getStatus() == StatusVeiculo.INATIVO;
     }
 
     /* ==================================================================
@@ -180,17 +198,79 @@ public class VeiculoService {
     /**
      * O motorista devolveu o veiculo: EM_USO volta para DISPONIVEL.
      *
-     * So mexe em quem esta EM_USO. Hoje nao ha como o veiculo estar em outro
-     * status com uma saida em aberto (desativar um veiculo em uso e
-     * recusado), mas quando a manutencao (#008) chegar pode haver: e uma
-     * devolucao nao pode tirar da oficina um veiculo EM_MANUTENCAO.
+     * So mexe em quem esta EM_USO: uma devolucao nao pode tirar da oficina um
+     * veiculo EM_MANUTENCAO, nem trazer de volta a frota um INATIVO.
      */
     @Transactional
     public void marcarComoDisponivel(Long veiculoId, Long empresaId) {
+        voltarParaDisponivel(veiculoId, empresaId, StatusVeiculo.EM_USO);
+    }
+
+    /* ==================================================================
+       Status calculado pela manutencao (#008-RN003 e RN004)
+
+       Chamados pelo ManutencaoService, dentro da transacao dele, como os
+       dois de cima sao chamados pelo UsoVeiculoService.
+       ================================================================== */
+
+    /**
+     * Comecou uma manutencao: DISPONIVEL vira EM_MANUTENCAO.
+     *
+     * So entra na oficina o veiculo DISPONIVEL. A mensagem diz o que fazer em
+     * cada caso. A conferencia e feita com a linha travada, pelo mesmo motivo
+     * da saida: dois cliques em Iniciar no mesmo segundo nao passam os dois.
+     *
+     * @throws LancamentoRecusadoException quando o veiculo nao esta disponivel
+     */
+    @Transactional
+    public Veiculo marcarComoEmManutencao(Long veiculoId, Long empresaId) {
 
         Veiculo veiculo = buscarParaMudarStatus(veiculoId, empresaId);
 
         if (veiculo.getStatus() == StatusVeiculo.EM_USO) {
+            throw new LancamentoRecusadoException(
+                    "O veículo " + veiculo.getNome() + " está em uso. Aguarde a devolução"
+                            + " para iniciar a manutenção.");
+        }
+
+        if (veiculo.getStatus() == StatusVeiculo.EM_MANUTENCAO) {
+            throw new LancamentoRecusadoException(
+                    "O veículo " + veiculo.getNome() + " já está em manutenção. Conclua"
+                            + " a manutenção atual antes de iniciar outra.");
+        }
+
+        if (veiculo.getStatus() != StatusVeiculo.DISPONIVEL) {
+            throw new LancamentoRecusadoException(
+                    "O veículo " + veiculo.getNome() + " foi desativado e não recebe"
+                            + " novos lançamentos.");
+        }
+
+        veiculo.setStatus(StatusVeiculo.EM_MANUTENCAO);
+        return veiculoRepository.save(veiculo);
+    }
+
+    /**
+     * Terminou a manutencao em andamento: EM_MANUTENCAO volta para
+     * DISPONIVEL.
+     *
+     * So mexe em quem esta EM_MANUTENCAO. Assim concluir uma manutencao nunca
+     * "liberta" um veiculo INATIVO nem um que esteja EM_USO.
+     */
+    @Transactional
+    public void marcarComoDisponivelAposManutencao(Long veiculoId, Long empresaId) {
+        voltarParaDisponivel(veiculoId, empresaId, StatusVeiculo.EM_MANUTENCAO);
+    }
+
+    /**
+     * O que as duas voltas para DISPONIVEL tem em comum: so muda o veiculo
+     * que esta no status esperado. Em qualquer outro, nao faz nada.
+     */
+    private void voltarParaDisponivel(Long veiculoId, Long empresaId,
+                                      StatusVeiculo statusEsperado) {
+
+        Veiculo veiculo = buscarParaMudarStatus(veiculoId, empresaId);
+
+        if (veiculo.getStatus() == statusEsperado) {
             veiculo.setStatus(StatusVeiculo.DISPONIVEL);
             veiculoRepository.save(veiculo);
         }

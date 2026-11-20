@@ -7,12 +7,8 @@ import com.gestaofacil.security.UsuarioAutenticado;
 import com.gestaofacil.service.AnexoInvalidoException;
 import com.gestaofacil.service.AnexoUsuarioService;
 import com.gestaofacil.service.ArmazenamentoDeAnexos;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -26,8 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -118,12 +112,8 @@ public class AnexoUsuarioController {
      * depois do Spring Security conferir o login e o perfil, e que confere a
      * empresa antes de ler qualquer byte.
      *
-     * O QUE VAI NA RESPOSTA
-     * - Content-Type: o tipo gravado no banco no momento do envio (um dos tres
-     *   da RN012), e nao um tipo adivinhado agora;
-     * - Content-Disposition "attachment": manda o navegador BAIXAR o arquivo
-     *   com o nome original, em vez de tentar abri-lo dentro do sistema.
-     *   O StandardCharsets.UTF_8 preserva acentos no nome ("Habilitação.pdf").
+     * Os cabecalhos da resposta sao montados pelo RespostaDeDownload, o mesmo
+     * que o download dos anexos de manutencao (#008) usa.
      */
     @GetMapping("/{anexoId}")
     public ResponseEntity<Resource> baixar(@PathVariable Long usuarioId,
@@ -134,20 +124,8 @@ public class AnexoUsuarioController {
 
         Path caminho = armazenamento.caminhoDe(logado.getEmpresaId(), anexo.getNomeArmazenado());
 
-        // A ficha existe mas o arquivo sumiu da pasta (apagado a mao, backup
-        // restaurado pela metade). Para quem clicou, e o mesmo que nao existir.
-        if (!Files.exists(caminho)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo não encontrado.");
-        }
-
-        ContentDisposition disposicao = ContentDisposition.attachment()
-                .filename(anexo.getNomeOriginal(), StandardCharsets.UTF_8)
-                .build();
-
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(anexo.getTipoConteudo()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposicao.toString())
-                .body(new FileSystemResource(caminho));
+        return RespostaDeDownload.doArquivo(caminho, anexo.getNomeOriginal(),
+                anexo.getTipoConteudo());
     }
 
     /**

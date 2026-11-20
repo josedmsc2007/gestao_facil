@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/layout :: cabeca('Anexos da manutenção')}"></head>
+<body>
+
+<nav th:replace="~{fragmentos/barra :: barra(${logado})}"></nav>
+
+<main class="container py-4">
+
+    <h1 class="h4 mb-1">Anexos da manutenção</h1>
+    <p class="text-secondary">
+        Notas fiscais, orçamentos e fotos da manutenção
+        <span th:text="${manutencao.tipo.rotulo.toLowerCase()}">preventiva</span> de
+        <strong th:text="${manutencao.veiculo.nome}">Veículo</strong>
+        (<span class="font-monospace" th:text="${manutencao.veiculo.placaFormatada}">ABC-1D23</span>),
+        prevista para
+        <span th:text="${#temporals.format(manutencao.dataPrevista, 'dd/MM/yyyy')}">01/10/2026</span>.
+    </p>
+
+    <div class="alert alert-success" role="alert" th:if="${mensagem}"
+         th:text="${mensagem}">Arquivo anexado.</div>
+
+    <div class="alert alert-danger" role="alert" th:if="${erro}"
+         th:text="${erro}">Só é possível anexar arquivos PDF, JPG ou PNG.</div>
+
+    <!-- Para enviar arquivo, o formulário precisa do enctype abaixo. O
+         accept só filtra a janela de escolha; quem confere é o servidor. -->
+    <form th:action="@{/manutencoes/{id}/anexos(id=${manutencao.id})}" method="post"
+          enctype="multipart/form-data" class="card card-body mb-4">
+        <label for="arquivo" class="form-label">Novo arquivo</label>
+        <input type="file" id="arquivo" name="arquivo" class="form-control form-control-lg mb-2"
+               accept=".pdf,.jpg,.jpeg,.png">
+        <div class="form-text mb-3">PDF, JPG ou PNG, com no máximo 5 MB.</div>
+        <div>
+            <button type="submit" class="btn btn-primary">Anexar</button>
+        </div>
+    </form>
+
+    <div class="alert alert-secondary" role="alert" th:if="${anexos.isEmpty()}">
+        Nenhum arquivo anexado.
+    </div>
+
+    <ul class="list-group mb-4" th:unless="${anexos.isEmpty()}">
+        <li class="list-group-item" th:each="anexo : ${anexos}">
+            <!-- O download só lê dados, então é um link comum. -->
+            <a th:href="@{/manutencoes/{id}/anexos/{anexoId}(id=${manutencao.id},anexoId=${anexo.id})}"
+               th:text="${anexo.nomeOriginal}">nota-fiscal.pdf</a>
+            <small class="d-block text-secondary"
+                   th:text="|${(anexo.tamanho + 1023) / 1024} KB - enviado em ${#temporals.format(anexo.dataRegistro, 'dd/MM/yyyy HH:mm')}|">
+                120 KB - enviado em 01/01/2026 10:00
+            </small>
+        </li>
+    </ul>
+
+    <a th:href="@{/manutencoes}" class="btn btn-link px-0">Voltar às manutenções</a>
+
+</main>
+
+</body>
+</html>
