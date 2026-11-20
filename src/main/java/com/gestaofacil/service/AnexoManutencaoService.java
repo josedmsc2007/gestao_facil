@@ -23,9 +23,10 @@ import java.util.Optional;
  * Aceita anexo em manutencao de qualquer status, inclusive CONCLUIDA: a nota
  * fiscal costuma chegar depois do servico.
  *
- * SEM REMOCAO
+ * SEM REMOCAO DE UM ANEXO SO
  * O card nao pede, e o comprovante de manutencao e historico da empresa
- * (regra 3). Ficou registrado como decisao no CLAUDE.md.
+ * (regra 3). Os anexos so somem junto com a manutencao, quando ela e
+ * excluida (#008-RN018) - e quem faz isso e o ManutencaoService.excluir.
  */
 @Service
 public class AnexoManutencaoService {

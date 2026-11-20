@@ -12,6 +12,7 @@ import com.gestaofacil.model.Veiculo;
 import com.gestaofacil.repository.ManutencaoRepository;
 import com.gestaofacil.repository.VeiculoRepository;
 import com.gestaofacil.security.UsuarioAutenticado;
+import com.gestaofacil.service.AnexoManutencaoService;
 import com.gestaofacil.service.LancamentoRecusadoException;
 import com.gestaofacil.service.ManutencaoService;
 import jakarta.validation.Valid;
@@ -55,6 +56,10 @@ import java.time.LocalDate;
  *   POST /manutencoes/{id}/iniciar   AGENDADA vira EM_ANDAMENTO
  *   GET  /manutencoes/{id}/concluir  tela de confirmacao, com a data
  *   POST /manutencoes/{id}/concluir  grava a conclusao
+ *   GET  /manutencoes/{id}/cancelar  tela de confirmacao do cancelamento
+ *   POST /manutencoes/{id}/cancelar  AGENDADA ou EM_ANDAMENTO vira CANCELADA
+ *   GET  /manutencoes/{id}/excluir   tela de confirmacao da exclusao
+ *   POST /manutencoes/{id}/excluir   apaga a manutencao e os anexos dela
  */
 @Controller
 @RequestMapping("/manutencoes")
@@ -63,13 +68,16 @@ public class ManutencaoController {
     private final ManutencaoRepository manutencaoRepository;
     private final VeiculoRepository veiculoRepository;
     private final ManutencaoService manutencaoService;
+    private final AnexoManutencaoService anexoService;
 
     public ManutencaoController(ManutencaoRepository manutencaoRepository,
                                 VeiculoRepository veiculoRepository,
-                                ManutencaoService manutencaoService) {
+                                ManutencaoService manutencaoService,
+                                AnexoManutencaoService anexoService) {
         this.manutencaoRepository = manutencaoRepository;
         this.veiculoRepository = veiculoRepository;
         this.manutencaoService = manutencaoService;
+        this.anexoService = anexoService;
     }
 
     /** Faz o custo aceitar virgula, como os campos do abastecimento (#007). */
@@ -150,8 +158,8 @@ public class ManutencaoController {
 
         Manutencao manutencao = buscarNaEmpresa(id, logado);
 
-        if (manutencao.isConcluida()) {
-            atributos.addFlashAttribute("erro", ManutencaoService.MENSAGEM_JA_CONCLUIDA);
+        if (manutencao.isEncerrada()) {
+            atributos.addFlashAttribute("erro", ManutencaoService.mensagemDeEncerrada(manutencao));
             return "redirect:/manutencoes";
         }
 
@@ -179,8 +187,8 @@ public class ManutencaoController {
 
         Manutencao manutencao = buscarNaEmpresa(id, logado);
 
-        if (manutencao.isConcluida()) {
-            atributos.addFlashAttribute("erro", ManutencaoService.MENSAGEM_JA_CONCLUIDA);
+        if (manutencao.isEncerrada()) {
+            atributos.addFlashAttribute("erro", ManutencaoService.mensagemDeEncerrada(manutencao));
             return "redirect:/manutencoes";
         }
 
@@ -241,8 +249,8 @@ public class ManutencaoController {
 
         Manutencao manutencao = buscarNaEmpresa(id, logado);
 
-        if (manutencao.isConcluida()) {
-            atributos.addFlashAttribute("erro", ManutencaoService.MENSAGEM_JA_CONCLUIDA);
+        if (manutencao.isEncerrada()) {
+            atributos.addFlashAttribute("erro", ManutencaoService.mensagemDeEncerrada(manutencao));
             return "redirect:/manutencoes";
         }
 
@@ -266,8 +274,8 @@ public class ManutencaoController {
 
         Manutencao manutencao = buscarNaEmpresa(id, logado);
 
-        if (manutencao.isConcluida()) {
-            atributos.addFlashAttribute("erro", ManutencaoService.MENSAGEM_JA_CONCLUIDA);
+        if (manutencao.isEncerrada()) {
+            atributos.addFlashAttribute("erro", ManutencaoService.mensagemDeEncerrada(manutencao));
             return "redirect:/manutencoes";
         }
 
@@ -294,6 +302,103 @@ public class ManutencaoController {
     }
 
     /* ==================================================================
+       Cancelar e excluir (#008-RF03)
+
+       Os dois no molde do Concluir: o botao da lista e um link que so abre
+       a tela de confirmacao, e quem grava e o POST dela. A tela nao tem
+       campo nenhum, entao uma recusa volta para a lista, como no Iniciar.
+       ================================================================== */
+
+    /** #008-RN016: a tela de confirmacao do cancelamento. */
+    @GetMapping("/{id}/cancelar")
+    public String confirmarCancelamento(@PathVariable Long id,
+                                        @AuthenticationPrincipal UsuarioAutenticado logado,
+                                        Model model,
+                                        RedirectAttributes atributos) {
+
+        Manutencao manutencao = buscarNaEmpresa(id, logado);
+
+        if (!manutencao.podeSerCancelada()) {
+            atributos.addFlashAttribute("erro", ManutencaoService.mensagemDeEncerrada(manutencao));
+            return "redirect:/manutencoes";
+        }
+
+        model.addAttribute("logado", logado);
+        model.addAttribute("manutencao", manutencao);
+        return "manutencoes/cancelar";
+    }
+
+    @PostMapping("/{id}/cancelar")
+    public String cancelar(@PathVariable Long id,
+                           @AuthenticationPrincipal UsuarioAutenticado logado,
+                           RedirectAttributes atributos) {
+
+        Manutencao manutencao = buscarNaEmpresa(id, logado);
+
+        // Guardado antes: depois de cancelar, o status ja e CANCELADA.
+        boolean estavaEmAndamento = manutencao.getStatus() == StatusManutencao.EM_ANDAMENTO;
+
+        try {
+            manutencaoService.cancelar(id, logado.getEmpresaId());
+
+        } catch (LancamentoRecusadoException recusa) {
+            atributos.addFlashAttribute("erro", recusa.getMessage());
+            return "redirect:/manutencoes";
+        }
+
+        String nomeDoVeiculo = manutencao.getVeiculo().getNome();
+        atributos.addFlashAttribute("mensagem", estavaEmAndamento
+                ? "Manutenção cancelada: " + nomeDoVeiculo + " está disponível de novo."
+                : "Manutenção cancelada: " + nomeDoVeiculo + ".");
+        return "redirect:/manutencoes";
+    }
+
+    /**
+     * #008-RN018: a tela de confirmacao da exclusao. Mostra quantos anexos
+     * vao junto, porque eles tambem serao apagados.
+     */
+    @GetMapping("/{id}/excluir")
+    public String confirmarExclusao(@PathVariable Long id,
+                                    @AuthenticationPrincipal UsuarioAutenticado logado,
+                                    Model model,
+                                    RedirectAttributes atributos) {
+
+        Manutencao manutencao = buscarNaEmpresa(id, logado);
+
+        if (!manutencao.podeSerExcluida()) {
+            atributos.addFlashAttribute("erro",
+                    ManutencaoService.mensagemDeNaoExcluir(manutencao));
+            return "redirect:/manutencoes";
+        }
+
+        model.addAttribute("logado", logado);
+        model.addAttribute("manutencao", manutencao);
+        model.addAttribute("quantidadeDeAnexos",
+                anexoService.listar(logado.getEmpresaId(), id).size());
+        return "manutencoes/excluir";
+    }
+
+    @PostMapping("/{id}/excluir")
+    public String excluir(@PathVariable Long id,
+                          @AuthenticationPrincipal UsuarioAutenticado logado,
+                          RedirectAttributes atributos) {
+
+        // A busca vem antes do service so para responder 404 a outra empresa.
+        buscarNaEmpresa(id, logado);
+
+        try {
+            String nomeDoVeiculo = manutencaoService.excluir(id, logado.getEmpresaId());
+            atributos.addFlashAttribute("mensagem",
+                    "Manutenção excluída: " + nomeDoVeiculo + ".");
+
+        } catch (LancamentoRecusadoException recusa) {
+            atributos.addFlashAttribute("erro", recusa.getMessage());
+        }
+
+        return "redirect:/manutencoes";
+    }
+
+    /* ==================================================================
        Auxiliares
        ================================================================== */
 
@@ -314,7 +419,8 @@ public class ManutencaoController {
     private String prepararCadastro(Model model, UsuarioAutenticado logado) {
         model.addAttribute("veiculos", veiculoRepository.findByEmpresaIdAndStatusNotOrderByNome(
                 logado.getEmpresaId(), StatusVeiculo.INATIVO));
-        model.addAttribute("statusPossiveis", StatusManutencao.values());
+        // Sem CANCELADA: ela so existe pelo botao Cancelar.
+        model.addAttribute("statusPossiveis", StatusManutencao.escolhiveisNoCadastro());
         return prepararFormulario(model, logado, "Nova manutenção");
     }
 

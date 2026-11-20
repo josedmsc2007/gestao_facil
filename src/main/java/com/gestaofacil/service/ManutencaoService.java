@@ -3,11 +3,13 @@ package com.gestaofacil.service;
 import com.gestaofacil.controller.form.ConclusaoManutencaoForm;
 import com.gestaofacil.controller.form.ManutencaoEdicaoForm;
 import com.gestaofacil.controller.form.ManutencaoForm;
+import com.gestaofacil.model.AnexoManutencao;
 import com.gestaofacil.model.Empresa;
 import com.gestaofacil.model.Manutencao;
 import com.gestaofacil.model.StatusManutencao;
 import com.gestaofacil.model.StatusVeiculo;
 import com.gestaofacil.model.Veiculo;
+import com.gestaofacil.repository.AnexoManutencaoRepository;
 import com.gestaofacil.repository.EmpresaRepository;
 import com.gestaofacil.repository.ManutencaoRepository;
 import com.gestaofacil.repository.VeiculoRepository;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Regras de negocio da manutencao (card #008).
@@ -37,6 +40,9 @@ import java.time.LocalDate;
  *   Iniciar (AGENDADA)      -> o veiculo vira EM_MANUTENCAO
  *   Concluir (EM_ANDAMENTO) -> o veiculo volta a DISPONIVEL (RN004)
  *   Concluir (AGENDADA)     -> o veiculo nao muda
+ *   Cancelar (EM_ANDAMENTO) -> o veiculo volta a DISPONIVEL (RN016)
+ *   Cancelar (AGENDADA)     -> o veiculo nao muda
+ *   Excluir                 -> o veiculo nao muda (so AGENDADA ou CANCELADA)
  * Quem muda o status do veiculo e sempre o VeiculoService (regra 2).
  */
 @Service
@@ -47,19 +53,52 @@ public class ManutencaoService {
             "Esta manutenção já foi concluída e não pode mais ser alterada."
                     + " Ainda é possível enviar anexos.";
 
+    /** A recusa de toda acao sobre uma manutencao cancelada (#008-RN017). */
+    public static final String MENSAGEM_JA_CANCELADA =
+            "Esta manutenção foi cancelada e não pode mais ser alterada."
+                    + " Ainda é possível enviar anexos.";
+
     private final ManutencaoRepository manutencaoRepository;
     private final VeiculoRepository veiculoRepository;
     private final EmpresaRepository empresaRepository;
     private final VeiculoService veiculoService;
+    private final AnexoManutencaoRepository anexoRepository;
+    private final ArmazenamentoDeAnexos armazenamento;
 
     public ManutencaoService(ManutencaoRepository manutencaoRepository,
                              VeiculoRepository veiculoRepository,
                              EmpresaRepository empresaRepository,
-                             VeiculoService veiculoService) {
+                             VeiculoService veiculoService,
+                             AnexoManutencaoRepository anexoRepository,
+                             ArmazenamentoDeAnexos armazenamento) {
         this.manutencaoRepository = manutencaoRepository;
         this.veiculoRepository = veiculoRepository;
         this.empresaRepository = empresaRepository;
         this.veiculoService = veiculoService;
+        this.anexoRepository = anexoRepository;
+        this.armazenamento = armazenamento;
+    }
+
+    /**
+     * A mensagem de recusa para uma manutencao que nao muda mais. O
+     * controller tambem usa, para responder ja no GET das telas.
+     */
+    public static String mensagemDeEncerrada(Manutencao manutencao) {
+        return manutencao.isCancelada() ? MENSAGEM_JA_CANCELADA : MENSAGEM_JA_CONCLUIDA;
+    }
+
+    /**
+     * Por que esta manutencao nao pode ser excluida (#008-RN018). So faz
+     * sentido quando podeSerExcluida() e falso; o controller tambem usa, no
+     * GET da tela de confirmacao.
+     */
+    public static String mensagemDeNaoExcluir(Manutencao manutencao) {
+        if (manutencao.getStatus() == StatusManutencao.EM_ANDAMENTO) {
+            return "Esta manutenção está em andamento e não pode ser excluída. Cancele a"
+                    + " manutenção antes de excluir.";
+        }
+        return "Manutenção concluída faz parte do histórico do veículo e não pode ser"
+                + " excluída.";
     }
 
     /**
@@ -100,6 +139,14 @@ public class ManutencaoService {
                             + " novos lançamentos. Escolha outro veículo.");
         }
 
+        // #008-RN014: CANCELADA so existe pelo botao Cancelar. A tela nem
+        // oferece a opcao; isto barra um POST montado a mao.
+        if (form.getStatus() == StatusManutencao.CANCELADA) {
+            throw new LancamentoRecusadoException(
+                    "Uma manutenção não pode ser cadastrada como cancelada. Escolha outro"
+                            + " status.");
+        }
+
         conferirCusto(form.getCusto());
 
         // A data de conclusao so existe em manutencao concluida.
@@ -131,7 +178,7 @@ public class ManutencaoService {
 
     /**
      * Altera tipo, data prevista e custo. O veiculo e o status nao mudam
-     * pela edicao, e a manutencao concluida nao e editada.
+     * pela edicao, e a manutencao concluida ou cancelada nao e editada.
      *
      * @throws LancamentoRecusadoException quando uma regra recusa a edicao
      */
@@ -140,9 +187,7 @@ public class ManutencaoService {
 
         Manutencao manutencao = buscarNaEmpresa(manutencaoId, empresaId);
 
-        if (manutencao.isConcluida()) {
-            throw new LancamentoRecusadoException(MENSAGEM_JA_CONCLUIDA);
-        }
+        recusarSeEncerrada(manutencao);
 
         if (form.getTipo() == null || form.getDataPrevista() == null) {
             throw new LancamentoRecusadoException(
@@ -167,9 +212,7 @@ public class ManutencaoService {
         Manutencao manutencao = buscarNaEmpresa(manutencaoId, empresaId);
 
         // O status so anda para a frente.
-        if (manutencao.isConcluida()) {
-            throw new LancamentoRecusadoException(MENSAGEM_JA_CONCLUIDA);
-        }
+        recusarSeEncerrada(manutencao);
         if (manutencao.getStatus() == StatusManutencao.EM_ANDAMENTO) {
             throw new LancamentoRecusadoException("Esta manutenção já está em andamento.");
         }
@@ -194,9 +237,7 @@ public class ManutencaoService {
 
         Manutencao manutencao = buscarNaEmpresa(manutencaoId, empresaId);
 
-        if (manutencao.isConcluida()) {
-            throw new LancamentoRecusadoException(MENSAGEM_JA_CONCLUIDA);
-        }
+        recusarSeEncerrada(manutencao);
 
         conferirDataDeConclusao(form.getDataConclusao());
         conferirCusto(form.getCusto());
@@ -215,9 +256,95 @@ public class ManutencaoService {
         return manutencao;
     }
 
+    /**
+     * O botao Cancelar (#008-RF03 e RN016): a manutencao nao vai acontecer.
+     *
+     * Se ela estava em andamento, o veiculo sai da oficina sem o servico e
+     * volta a DISPONIVEL pelo mesmo metodo da conclusao. Cancelar uma
+     * AGENDADA nao mexe no veiculo, como concluir uma AGENDADA.
+     *
+     * @throws LancamentoRecusadoException quando a manutencao ja terminou
+     */
+    @Transactional
+    public Manutencao cancelar(Long manutencaoId, Long empresaId) {
+
+        Manutencao manutencao = buscarNaEmpresa(manutencaoId, empresaId);
+
+        if (!manutencao.podeSerCancelada()) {
+            throw new LancamentoRecusadoException(mensagemDeEncerrada(manutencao));
+        }
+
+        // Guardado ANTES de cancelar, pelo mesmo motivo do concluir.
+        boolean estavaEmAndamento = manutencao.getStatus() == StatusManutencao.EM_ANDAMENTO;
+
+        manutencao.cancelar();
+        manutencaoRepository.save(manutencao);
+
+        if (estavaEmAndamento) {
+            veiculoService.marcarComoDisponivelAposManutencao(
+                    manutencao.getVeiculo().getId(), empresaId);
+        }
+
+        return manutencao;
+    }
+
+    /**
+     * O botao Excluir (#008-RF03 e RN018): apaga a manutencao e os anexos
+     * dela, a ficha no banco e o arquivo no disco.
+     *
+     * A UNICA EXCECAO A REGRA 3
+     * So se exclui manutencao que nao aconteceu: AGENDADA (cadastrada por
+     * engano) ou CANCELADA. A CONCLUIDA tem custo e entra nos relatorios. A
+     * EM_ANDAMENTO deixou o veiculo na oficina: apaga-la deixaria o veiculo
+     * EM_MANUTENCAO sem motivo. Por isso ela precisa ser cancelada antes, e o
+     * cancelamento devolve o veiculo.
+     *
+     * A ORDEM IMPORTA
+     * 1) Confere tudo. Uma recusa aqui nao apagou nada.
+     * 2) Apaga as linhas do banco (anexos primeiro, porque apontam para a
+     *    manutencao) e chama flush(), que manda os DELETEs ao banco na hora.
+     *    Se o banco recusar, a excecao sai aqui, a transacao volta atras e os
+     *    arquivos continuam no disco.
+     * 3) So entao apaga os arquivos. O disco nao participa da transacao: um
+     *    arquivo apagado nao volta. Por isso ele e o ultimo passo.
+     *
+     * @return o nome do veiculo, para a mensagem da tela
+     * @throws LancamentoRecusadoException quando o status nao permite excluir
+     */
+    @Transactional
+    public String excluir(Long manutencaoId, Long empresaId) {
+
+        Manutencao manutencao = buscarNaEmpresa(manutencaoId, empresaId);
+
+        if (!manutencao.podeSerExcluida()) {
+            throw new LancamentoRecusadoException(mensagemDeNaoExcluir(manutencao));
+        }
+
+        String nomeDoVeiculo = manutencao.getVeiculo().getNome();
+        List<AnexoManutencao> anexos = anexoRepository
+                .findByEmpresaIdAndManutencaoIdOrderByDataRegistroDesc(empresaId, manutencaoId);
+
+        anexoRepository.deleteAll(anexos);
+        manutencaoRepository.delete(manutencao);
+        manutencaoRepository.flush();
+
+        for (AnexoManutencao anexo : anexos) {
+            armazenamento.apagar(empresaId, anexo.getNomeArmazenado());
+        }
+
+        return nomeDoVeiculo;
+    }
+
     /* ==================================================================
        Auxiliares
        ================================================================== */
+
+    /** Concluida ou cancelada nao muda mais (#008-RN013 e RN017). */
+    private void recusarSeEncerrada(Manutencao manutencao) {
+        if (manutencao.isEncerrada()) {
+            throw new LancamentoRecusadoException(mensagemDeEncerrada(manutencao));
+        }
+    }
 
     /**
      * O que o cadastro EM_ANDAMENTO e o Iniciar tem em comum: nao pode haver

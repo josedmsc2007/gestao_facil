@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
  * status muda e a data de conclusao e preenchida, mas a linha e a mesma.
  *
  * SEM SETTER DE STATUS
- * O status muda por dois metodos, iniciar() e concluir(), e nunca por um
+ * O status muda por tres metodos, iniciar(), concluir() e cancelar(), e nunca por um
  * setStatus solto. Assim nao ha como gravar CONCLUIDA sem a data de
  * conclusao, nem fazer o status andar para tras. Quem confere SE pode mudar
  * e o ManutencaoService; aqui so fica o "como".
@@ -140,9 +140,43 @@ public class Manutencao {
         this.custo = custo;
     }
 
+    /**
+     * O botao Cancelar (#008-RF03): a manutencao nao vai acontecer. A data de
+     * conclusao continua nula, porque nada foi concluido.
+     */
+    public void cancelar() {
+        this.status = StatusManutencao.CANCELADA;
+    }
+
     /** Atalho para a tela e para as regras. */
     public boolean isConcluida() {
         return status == StatusManutencao.CONCLUIDA;
+    }
+
+    public boolean isCancelada() {
+        return status == StatusManutencao.CANCELADA;
+    }
+
+    /**
+     * Concluida ou cancelada: a manutencao nao muda mais (#008-RN013 e
+     * RN017). Nao e editada, iniciada, concluida nem cancelada; so recebe
+     * anexos.
+     */
+    public boolean isEncerrada() {
+        return isConcluida() || isCancelada();
+    }
+
+    /** #008-RN016: so cancela o que ainda nao terminou. */
+    public boolean podeSerCancelada() {
+        return status == StatusManutencao.AGENDADA || status == StatusManutencao.EM_ANDAMENTO;
+    }
+
+    /**
+     * #008-RN018: so exclui o que nunca chegou a acontecer. A EM_ANDAMENTO
+     * precisa ser cancelada antes, e a CONCLUIDA faz parte do historico.
+     */
+    public boolean podeSerExcluida() {
+        return status == StatusManutencao.AGENDADA || status == StatusManutencao.CANCELADA;
     }
 
     public Long getId() {

@@ -250,8 +250,8 @@ public class VeiculoService {
     }
 
     /**
-     * Terminou a manutencao em andamento: EM_MANUTENCAO volta para
-     * DISPONIVEL.
+     * A manutencao em andamento terminou ou foi cancelada: EM_MANUTENCAO
+     * volta para DISPONIVEL.
      *
      * So mexe em quem esta EM_MANUTENCAO. Assim concluir uma manutencao nunca
      * "liberta" um veiculo INATIVO nem um que esteja EM_USO.

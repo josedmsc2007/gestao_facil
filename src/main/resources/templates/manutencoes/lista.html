@@ -61,6 +61,9 @@
                     <span class="badge text-bg-success"
                           th:if="${manutencao.status.name() == 'CONCLUIDA'}"
                           th:text="${manutencao.status.rotulo}">Concluída</span>
+                    <span class="badge text-bg-dark"
+                          th:if="${manutencao.status.name() == 'CANCELADA'}"
+                          th:text="${manutencao.status.rotulo}">Cancelada</span>
                     <small class="d-block text-secondary" th:if="${manutencao.dataConclusao}"
                            th:text="|em ${#temporals.format(manutencao.dataConclusao, 'dd/MM/yyyy')}|">
                         em 05/10/2026
@@ -74,11 +77,11 @@
                     <span class="text-secondary" th:unless="${manutencao.custo}">—</span>
                 </td>
                 <td>
-                    <!-- Os botões mudam conforme o status. Concluída só
-                         recebe anexos. -->
+                    <!-- Os botões mudam conforme o status. Concluída e
+                         cancelada não mudam mais, mas ainda recebem anexos. -->
                     <div class="d-flex flex-wrap gap-1 justify-content-end">
 
-                        <a th:unless="${manutencao.concluida}"
+                        <a th:unless="${manutencao.encerrada}"
                            th:href="@{/manutencoes/{id}/editar(id=${manutencao.id})}"
                            class="btn btn-sm btn-outline-primary">Editar</a>
 
@@ -93,10 +96,19 @@
                             </button>
                         </form>
 
-                        <!-- Este link só abre a tela de confirmação. -->
-                        <a th:unless="${manutencao.concluida}"
+                        <!-- Concluir, Cancelar e Excluir só abrem a tela de
+                             confirmação. -->
+                        <a th:unless="${manutencao.encerrada}"
                            th:href="@{/manutencoes/{id}/concluir(id=${manutencao.id})}"
                            class="btn btn-sm btn-outline-success">Concluir</a>
+
+                        <a th:if="${manutencao.podeSerCancelada()}"
+                           th:href="@{/manutencoes/{id}/cancelar(id=${manutencao.id})}"
+                           class="btn btn-sm btn-outline-danger">Cancelar</a>
+
+                        <a th:if="${manutencao.podeSerExcluida()}"
+                           th:href="@{/manutencoes/{id}/excluir(id=${manutencao.id})}"
+                           class="btn btn-sm btn-outline-danger">Excluir</a>
 
                         <a th:href="@{/manutencoes/{id}/anexos(id=${manutencao.id})}"
                            class="btn btn-sm btn-outline-secondary">Anexos</a>

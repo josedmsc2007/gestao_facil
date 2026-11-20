@@ -21,7 +21,7 @@ entregues ao cliente e ao professor — não os edite.
 
 ## Estado atual
 
-**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007 e #008, com 311 testes.**
+**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007 e #008, com 327 testes.**
 O #002 foi feito depois do #003, fora da ordem dos números.
 
 - **#001 e #001.1, login:** autenticação com isolamento por empresa, bloqueio
@@ -108,7 +108,8 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 - **#008, manutenções** (`/manutencoes/**`, só Administrador,
   `ManutencaoController`): lista com os botões conforme o status (Editar,
   Iniciar, Concluir, Anexos); cadastro (`/manutencoes/nova`) com veículo
-  ativo, tipo, data prevista, status, custo opcional (vírgula ou ponto) e
+  ativo, tipo, data prevista, status (`StatusManutencao.escolhiveisNoCadastro()`,
+  sem `CANCELADA`), custo opcional (vírgula ou ponto) e
   data de conclusão só para `CONCLUIDA`; edição de tipo, data prevista e
   custo (`ManutencaoEdicaoForm`, sem veículo nem status); `POST
   /{id}/iniciar`; e `GET/POST /{id}/concluir`, tela de confirmação no molde
@@ -120,11 +121,23 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   (`VeiculoService.marcarComoEmManutencao`); concluir uma `EM_ANDAMENTO` o
   devolve a `DISPONIVEL` (`marcarComoDisponivelAposManutencao`, que só mexe
   em quem está `EM_MANUTENCAO`); concluir uma `AGENDADA` não mexe no
-  veículo. O status da manutenção só avança, pelos métodos `iniciar()` e
-  `concluir()` da entidade; `CONCLUIDA` não é editada (o controller volta
-  para a lista com `erro`). Anexos em `/manutencoes/{id}/anexos`
-  (`AnexoManutencaoController`), em qualquer status, sem remoção. Botão
-  "Manutenções" no `/painel`
+  veículo. O status da manutenção só avança, pelos métodos `iniciar()`,
+  `concluir()` e `cancelar()` da entidade; `CONCLUIDA` e `CANCELADA`
+  (`isEncerrada()`) não são editadas, iniciadas nem concluídas (o controller
+  volta para a lista com `erro`). **Cancelar** (`GET/POST /{id}/cancelar`,
+  tela de confirmação) só `AGENDADA` ou `EM_ANDAMENTO`; cancelar uma
+  `EM_ANDAMENTO` devolve o veículo pelo mesmo
+  `marcarComoDisponivelAposManutencao`. **Excluir** (`GET/POST
+  /{id}/excluir`, tela de confirmação com a quantidade de anexos) só
+  `AGENDADA` ou `CANCELADA`; recusa `EM_ANDAMENTO` (cancele antes) e
+  `CONCLUIDA` (histórico). `ManutencaoService.excluir` apaga as linhas de
+  `anexo_manutencao` e a manutenção, dá `flush()` e só então apaga os
+  arquivos pelo `ArmazenamentoDeAnexos`. As perguntas ficam na entidade
+  (`podeSerCancelada()`, `podeSerExcluida()`) e as mensagens no service
+  (`mensagemDeEncerrada`, `mensagemDeNaoExcluir`), usadas também no GET das
+  telas. Anexos em `/manutencoes/{id}/anexos`
+  (`AnexoManutencaoController`), em qualquer status; um anexo sozinho não
+  é removido. Botão "Manutenções" no `/painel`
 - **Carga inicial** (`config/CargaInicial`), em duas etapas independentes:
   - empresa reservada `gestao-facil` com três Operadores (`jose.lopes`,
     `victor.ruan`, `leonardo.silva`, senha `operador12345`, com troca
@@ -137,7 +150,8 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 
 - tela que liste o histórico de abastecimentos (#009). Também não há edição
   nem exclusão de abastecimento
-- exclusão e cancelamento de manutenção, e remoção de anexo de manutenção
+- remoção de um anexo de manutenção sozinho: os anexos só saem junto com a
+  manutenção excluída
 - tela que mostre o histórico das saídas já fechadas. `usuario_devolucao_id`
   e `data_registro_devolucao` são gravados, mas ainda não aparecem em tela
   nenhuma: ficam para os relatórios
@@ -153,21 +167,22 @@ para as telas dele; o aviso de "em construção" saiu no #008. Os relatórios
 
 **Divergências a resolver com o PO:**
 
-- o #004 não diz o que fazer ao desativar um veículo `EM_USO` ou
-  `EM_MANUTENCAO`. O código **recusa** e explica o motivo na tela
-  (`VeiculoService.podeSerDesativado`): desativar apagaria um status calculado,
-  e a devolução do #006 devolveria o veículo "inativo" para `DISPONIVEL`
-  sozinha.
 - o #005 lista os campos do centro de custo sem `codigo`, que a versão antiga
-  do RF05 trazia como opcional. O código segue o card e **não** tem a coluna.
+  do RF05 trazia como opcional. O código segue o card e **não** tem a coluna:
+  será feito no #010-RF08 (código opcional).
+
+**Decisões aceitas pelo PO** (o código fica como está):
+
+- #004: desativar um veículo `EM_USO` ou `EM_MANUTENCAO` é **recusado**, com
+  o motivo na tela (`VeiculoService.podeSerDesativado`): desativar apagaria
+  um status calculado, e a devolução do #006 devolveria o veículo "inativo"
+  para `DISPONIVEL` sozinha.
 - #006: não há limite de quanto para trás a data de saída/devolução pode ir,
   nem conferência de sobreposição com outro uso do mesmo veículo.
 - #007: a quilometragem **não** é comparada com a dos abastecimentos
-  anteriores do veículo (o card não tem essa regra), então um km menor que o
-  último é aceito. Também não há limite de quanto para trás a data pode ir.
-- #008: não existe status de cancelada. Manutenção cadastrada por engano só
-  pode ser editada (enquanto não concluída) ou concluída. A data de
-  conclusão não é comparada com a data prevista.
+  anteriores do veículo, então um km menor que o último é aceito. Também não
+  há limite de quanto para trás a data pode ir.
+- #008: a data de conclusão não é comparada com a data prevista.
 
 ## Regras que o código precisa garantir
 
@@ -184,6 +199,8 @@ para as telas dele; o aviso de "em construção" saiu no #008. Os relatórios
 3. **Nada é apagado.** Veículo, usuário e centro de custo usam o campo `ativo`;
    empresa usa `ativa`.
    Exclusão física quebraria os lançamentos históricos e os relatórios.
+   **Única exceção:** manutenção `AGENDADA` ou `CANCELADA` pode ser excluída,
+   com os anexos (#008-RN018), porque nunca aconteceu.
 4. **Data informada ≠ data de registro.** Os lançamentos aceitam data
    retroativa, então cada um guarda também `data_registro`, preenchido pelo
    sistema e não editável.
@@ -237,9 +254,9 @@ não muda depois de gravada: não há edição.
 
 `manutencao` nasceu no #008 com `empresa_id`, `veiculo_id`, `tipo`
 (`TipoManutencao`: `PREVENTIVA`, `CORRETIVA`), `data_prevista` e
-`data_conclusao` (`LocalDate`; a segunda nula até concluir), `custo`
-(`numeric(10,2)`, opcional), `status` (`StatusManutencao`: `AGENDADA`,
-`EM_ANDAMENTO`, `CONCLUIDA`) e `data_registro` (construtor,
+`data_conclusao` (`LocalDate`; a segunda nula até concluir, e também na
+cancelada), `custo` (`numeric(10,2)`, opcional), `status`
+(`StatusManutencao`: `AGENDADA`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`) e `data_registro` (construtor,
 `updatable=false`). Como em `uso_veiculo`, é uma linha só do agendamento à
 conclusão. Não guarda quem lançou (o card não pede).
 
@@ -346,6 +363,9 @@ só a **comparação** ignora a caixa (`existsByEmpresaIdAndNomeIgnoreCase`).
   `marcarComoDisponivelAposManutencao` para `EM_MANUTENCAO`), os dois sobre
   o mesmo `voltarParaDisponivel`. Assim uma devolução não tira o veículo da
   oficina, e uma conclusão não reativa um `INATIVO`.
+- **Exclusão que leva arquivo junto** (manutenção): confere tudo, apaga as
+  linhas do banco, dá `flush()` e só no fim apaga os arquivos. O disco não
+  volta atrás com a transação, então ele é o último passo.
 - **Anexo de qualquer tela** confere tipo e tamanho por
   `service/RegrasDeAnexo` (métodos estáticos, mesmas mensagens do #003),
   grava pelo `ArmazenamentoDeAnexos` e baixa por
