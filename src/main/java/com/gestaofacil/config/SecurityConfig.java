@@ -122,6 +122,9 @@ public class SecurityConfig {
                         // Administrador.
                         .requestMatchers("/manutencoes/**").hasRole("ADMINISTRADOR")
 
+                        // #009-RN003: relatorios, so o Administrador.
+                        .requestMatchers("/relatorios/**").hasRole("ADMINISTRADOR")
+
                         // Todo o resto: so os perfis DA EMPRESA.
                         //
                         // Ate o card #002 esta linha era

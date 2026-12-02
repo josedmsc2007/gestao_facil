@@ -92,6 +92,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Usuario> findByEmpresaIdAndPerfilAndAtivoTrueOrderByNome(Long empresaId, Perfil perfil);
 
     /**
+     * Os usuarios de um perfil, ativos E desativados. E a caixa de
+     * motoristas do relatorio (#009-RN006): quem saiu da empresa continua
+     * nos lancamentos antigos e precisa poder ser consultado.
+     */
+    List<Usuario> findByEmpresaIdAndPerfilOrderByNome(Long empresaId, Perfil perfil);
+
+    /**
      * Usuarios da empresa com bloqueio ATIVO agora (RN005).
      *
      * "BloqueadoAteAfter" vira "where bloqueado_ate > ?". Passando o momento

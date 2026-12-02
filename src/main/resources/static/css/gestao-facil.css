@@ -48,3 +48,28 @@
     font-size: 1rem;
     min-height: 3rem;
 }
+
+/*
+   Impressao do relatorio (#009-RF03).
+
+   O botao Imprimir chama window.print(), e o navegador usa as regras
+   abaixo so no papel (ou no "Salvar como PDF"). Tudo que tem a classe
+   "nao-imprimir" some: a barra do topo, o formulario de filtros e os
+   botoes. Ficam o titulo, os filtros usados, o resumo e as listas.
+*/
+@media print {
+    .nao-imprimir {
+        display: none !important;
+    }
+
+    /* Sem margem extra do container: o papel ja tem a sua. */
+    main.container {
+        max-width: 100%;
+        padding: 0 !important;
+    }
+
+    /* Uma linha da tabela nao e cortada ao meio entre duas paginas. */
+    tr {
+        break-inside: avoid;
+    }
+}

@@ -21,7 +21,7 @@ entregues ao cliente e ao professor — não os edite.
 
 ## Estado atual
 
-**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007 e #008, com 327 testes.**
+**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007, #008 e #009, com 364 testes.**
 O #002 foi feito depois do #003, fora da ordem dos números.
 
 - **#001 e #001.1, login:** autenticação com isolamento por empresa, bloqueio
@@ -138,6 +138,23 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   telas. Anexos em `/manutencoes/{id}/anexos`
   (`AnexoManutencaoController`), em qualquer status; um anexo sozinho não
   é removido. Botão "Manutenções" no `/painel`
+- **#009, relatórios** (`GET /relatorios`, só Administrador,
+  `RelatorioController`): uma rota só, por GET, com os filtros
+  (`RelatorioFiltroForm`) em cima e o relatório embaixo. Sem filtro nenhum,
+  mostra o mês atual com os três tipos marcados (`completarPeriodo`).
+  Veículo, centro de custo ou motorista de outra empresa responde 404 no
+  controller; as caixas trazem também os desativados, marcados
+  "(inativo)", e a de motoristas só o perfil `MOTORISTA`. O
+  `RelatorioService` (`readOnly`) confere o período e os tipos
+  (`LancamentoRecusadoException`), decide quais listas aparecem (a tabela
+  de quem alcança cada filtro está no comentário da classe) e soma o resumo
+  sobre as mesmas listas que a tela mostra; manutenção só soma se
+  `CONCLUIDA`. O resultado é o `service/Relatorio`. As consultas são
+  `buscarParaRelatorio` em `UsoVeiculoRepository`, `AbastecimentoRepository`
+  e `ManutencaoRepository`. Impressão por `window.print()`: o que tem a
+  classe `nao-imprimir` some no papel (`gestao-facil.css`), e a lista
+  `filtros-usados` fica no lugar do formulário. Botão "Relatórios" no
+  `/painel`
 - **Carga inicial** (`config/CargaInicial`), em duas etapas independentes:
   - empresa reservada `gestao-facil` com três Operadores (`jose.lopes`,
     `victor.ruan`, `leonardo.silva`, senha `operador12345`, com troca
@@ -148,28 +165,32 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 
 **Ainda não existe:**
 
-- tela que liste o histórico de abastecimentos (#009). Também não há edição
-  nem exclusão de abastecimento
+- edição e exclusão de abastecimento
 - remoção de um anexo de manutenção sozinho: os anexos só saem junto com a
   manutenção excluída
-- tela que mostre o histórico das saídas já fechadas. `usuario_devolucao_id`
-  e `data_registro_devolucao` são gravados, mas ainda não aparecem em tela
-  nenhuma: ficam para os relatórios
-- relatórios (RF09)
+- `usuario_devolucao_id` e `data_registro_devolucao` são gravados, mas não
+  aparecem em tela nenhuma; o relatório mostra só a data de devolução
+- exportação do relatório em arquivo: o PDF sai pelo "Salvar como PDF" do
+  navegador
 - forma de criar os Operadores em produção: hoje só a carga inicial os cria,
   e ela é desligada em produção (`seed.habilitado=false`)
 - derrubar a sessão de quem já está logado quando a empresa é inativada. A
   inativação barra o **próximo** login e não a sessão aberta
 
 **Provisório:** a tela `/painel` (administrador) é só uma lista de botões
-para as telas dele; o aviso de "em construção" saiu no #008. Os relatórios
-(#009) entram nela.
+para as telas dele.
 
 **Divergências a resolver com o PO:**
 
 - o #005 lista os campos do centro de custo sem `codigo`, que a versão antiga
   do RF05 trazia como opcional. O código segue o card e **não** tem a coluna:
   será feito no #010-RF08 (código opcional).
+- #009, decisões tomadas na implementação que o card não cobre:
+  desmarcar os três tipos de lançamento é **recusado** com mensagem (e não
+  tratado como "todos"); a caixa de motoristas lista só o perfil
+  `MOTORISTA` (ativos e inativos); período informado pela metade é
+  completado com o mês atual (só a inicial → final é o fim do mês atual);
+  e o resumo mostra "—" nos números de uma lista que não aparece.
 
 **Decisões aceitas pelo PO** (o código fica como está):
 
@@ -374,6 +395,23 @@ só a **comparação** ignora a caixa (`existsByEmpresaIdAndNomeIgnoreCase`).
 - **Tela que exige conexão** inclui a caixa `id="aviso-sem-conexao"`, marca o
   formulário com `data-exige-conexao` e carrega `js/aviso-sem-conexao.js`,
   que também desliga o botão depois do primeiro toque.
+
+### Consultas e relatórios (#009)
+
+- **Tela que só lê usa GET**, com os filtros na barra de endereço e sem
+  CSRF. Por isso todo id que vem do filtro é conferido com
+  `findByIdAndEmpresaId` no controller, com 404.
+- **Filtro opcional fica na consulta, não na memória:** JPQL com
+  `(:x is null or campo = :x)`. Parâmetro que nunca pode ser null (a
+  situação da saída) vira dois booleanos. Busca por parte do texto chega
+  pronta do service (`"%" + texto.toLowerCase() + "%"`) e a consulta usa
+  `lower(campo) like :x`.
+- **Período em coluna com hora** (`data_saida`): `>= inicio do dia inicial`
+  e `< meia-noite do dia seguinte ao final`, nunca `<= final às 23:59`.
+- **Caixas de seleção múltipla** (`th:field` num `Set`): o Thymeleaf cria o
+  campo escondido `_tipos`, e é ele que faz o Spring entender "desmarcou
+  tudo" (conjunto vazio) em vez de manter o valor padrão do formulário.
+  Teste que simula "tudo desmarcado" envia só `_tipos=on`.
 
 ### A empresa na autenticação
 

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/layout :: cabeca('Relatórios')}"></head>
+<body>
+
+<!-- Tudo com a classe nao-imprimir some no papel: ver gestao-facil.css. -->
+<div class="nao-imprimir">
+    <nav th:replace="~{fragmentos/barra :: barra(${logado})}"></nav>
+</div>
+
+<main class="container py-4">
+
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
+        <h1 class="h4 mb-0">Relatório de uso da frota</h1>
+        <button type="button" class="btn btn-outline-primary nao-imprimir"
+                th:if="${relatorio}" onclick="window.print()">Imprimir</button>
+    </div>
+    <p class="text-secondary" th:text="${logado.empresaNome}">Empresa</p>
+
+    <!-- Os filtros. GET: o relatorio só lê, e os filtros ficam no endereço. -->
+    <form class="card card-body mb-4 nao-imprimir" th:object="${filtro}"
+          th:action="@{/relatorios}" method="get">
+
+        <div class="row g-3">
+
+            <div class="col-6 col-md-3">
+                <label for="dataInicial" class="form-label">Data inicial</label>
+                <input type="date" id="dataInicial" th:field="*{dataInicial}"
+                       class="form-control"
+                       th:classappend="${#fields.hasErrors('dataInicial')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('dataInicial')}"
+                     th:errors="*{dataInicial}">Erro</div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="dataFinal" class="form-label">Data final</label>
+                <input type="date" id="dataFinal" th:field="*{dataFinal}"
+                       class="form-control"
+                       th:classappend="${#fields.hasErrors('dataFinal')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('dataFinal')}"
+                     th:errors="*{dataFinal}">Erro</div>
+            </div>
+
+            <!-- Veículos, motoristas e cadastros desativados também aparecem,
+                 para consultar o histórico. -->
+            <div class="col-12 col-md-6">
+                <label for="veiculoId" class="form-label">Veículo</label>
+                <select id="veiculoId" th:field="*{veiculoId}" class="form-select"
+                        th:classappend="${#fields.hasErrors('veiculoId')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="veiculo : ${veiculos}" th:value="${veiculo.id}"
+                            th:text="|${veiculo.nome} (${veiculo.placaFormatada})${veiculo.status.name() == 'INATIVO' ? ' (inativo)' : ''}|">
+                        Caminhão (ABC-1D23)
+                    </option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('veiculoId')}"
+                     th:errors="*{veiculoId}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="combustivel" class="form-label">Combustível</label>
+                <select id="combustivel" th:field="*{combustivel}" class="form-select"
+                        th:classappend="${#fields.hasErrors('combustivel')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="opcao : ${combustiveis}" th:value="${opcao}"
+                            th:text="${opcao.rotulo}">Diesel</option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('combustivel')}"
+                     th:errors="*{combustivel}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="motoristaId" class="form-label">Motorista</label>
+                <select id="motoristaId" th:field="*{motoristaId}" class="form-select"
+                        th:classappend="${#fields.hasErrors('motoristaId')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="motorista : ${motoristas}" th:value="${motorista.id}"
+                            th:text="|${motorista.nome}${motorista.ativo ? '' : ' (inativo)'}|">
+                        Nome do motorista
+                    </option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('motoristaId')}"
+                     th:errors="*{motoristaId}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="centroCustoId" class="form-label"
+                       th:text="${logado.rotuloCcSingular}">Centro de custo</label>
+                <select id="centroCustoId" th:field="*{centroCustoId}" class="form-select"
+                        th:classappend="${#fields.hasErrors('centroCustoId')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="centroCusto : ${centrosDeCusto}" th:value="${centroCusto.id}"
+                            th:text="|${centroCusto.nome}${centroCusto.ativo ? '' : ' (inativo)'}|">
+                        Nome do cadastro
+                    </option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('centroCustoId')}"
+                     th:errors="*{centroCustoId}">Erro</div>
+            </div>
+
+            <div class="col-12">
+                <span class="form-label d-block">Tipos de lançamento</span>
+                <!-- O th:field das caixas cria também o campo escondido
+                     "_tipos", que avisa o servidor quando todas foram
+                     desmarcadas. -->
+                <div class="form-check form-check-inline" th:each="tipo : ${tiposDeLancamento}">
+                    <input class="form-check-input" type="checkbox"
+                           th:field="*{tipos}" th:value="${tipo}">
+                    <label class="form-check-label" th:for="${#ids.prev('tipos')}"
+                           th:text="${tipo.rotulo}">Saídas</label>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label for="situacaoSaida" class="form-label">Situação da saída</label>
+                <select id="situacaoSaida" th:field="*{situacaoSaida}" class="form-select"
+                        th:classappend="${#fields.hasErrors('situacaoSaida')} ? 'is-invalid'">
+                    <option value="">Todas</option>
+                    <option th:each="opcao : ${situacoesDeSaida}" th:value="${opcao}"
+                            th:text="${opcao.rotulo}">Em uso</option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('situacaoSaida')}"
+                     th:errors="*{situacaoSaida}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label for="posto" class="form-label">Posto</label>
+                <input type="text" id="posto" th:field="*{posto}" class="form-control"
+                       maxlength="120" autocapitalize="none" placeholder="Parte do nome"
+                       th:classappend="${#fields.hasErrors('posto')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('posto')}"
+                     th:errors="*{posto}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label for="tipoManutencao" class="form-label">Tipo de manutenção</label>
+                <select id="tipoManutencao" th:field="*{tipoManutencao}" class="form-select"
+                        th:classappend="${#fields.hasErrors('tipoManutencao')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="opcao : ${tiposDeManutencao}" th:value="${opcao}"
+                            th:text="${opcao.rotulo}">Preventiva</option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('tipoManutencao')}"
+                     th:errors="*{tipoManutencao}">Erro</div>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label for="statusManutencao" class="form-label">Status de manutenção</label>
+                <select id="statusManutencao" th:field="*{statusManutencao}" class="form-select"
+                        th:classappend="${#fields.hasErrors('statusManutencao')} ? 'is-invalid'">
+                    <option value="">Todos</option>
+                    <option th:each="opcao : ${statusDeManutencao}" th:value="${opcao}"
+                            th:text="${opcao.rotulo}">Concluída</option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('statusManutencao')}"
+                     th:errors="*{statusManutencao}">Erro</div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Gerar relatório</button>
+            <a th:href="@{/relatorios}" class="btn btn-outline-secondary">Limpar filtros</a>
+        </div>
+    </form>
+
+    <div class="alert alert-danger" role="alert" th:if="${erro}"
+         th:text="${erro}">Relatório recusado.</div>
+
+    <div th:if="${relatorio}">
+
+        <!-- Os filtros em texto: é o que sobra deles na impressão. -->
+        <ul id="filtros-usados" class="list-unstyled small text-secondary mb-3">
+            <li th:each="item : ${filtrosUsados}" th:text="${item}">Período: 01/11/2026 a 30/11/2026</li>
+        </ul>
+
+        <div class="alert alert-info" role="alert" th:each="aviso : ${relatorio.avisos}"
+             th:text="${aviso}">Aviso de lista escondida.</div>
+
+        <!-- Resumo. Lista que não aparece mostra um traço. -->
+        <h2 class="h5 mt-4">Resumo</h2>
+        <div class="row g-2 mb-4">
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100">
+                    <div class="small text-secondary">Saídas</div>
+                    <span class="fs-5" id="resumo-saidas"
+                          th:text="${relatorio.mostrarSaidas} ? ${relatorio.quantidadeDeSaidas} : '—'">0</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100">
+                    <div class="small text-secondary">Abastecimentos</div>
+                    <span class="fs-5" id="resumo-abastecimentos"
+                          th:text="${relatorio.mostrarAbastecimentos} ? ${relatorio.quantidadeDeAbastecimentos} : '—'">0</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100">
+                    <div class="small text-secondary">Litros</div>
+                    <span class="fs-5" id="resumo-litros"
+                          th:text="${relatorio.mostrarAbastecimentos} ? ${#numbers.formatDecimal(relatorio.totalLitros, 1, 'POINT', 3, 'COMMA')} : '—'">0,000</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100">
+                    <div class="small text-secondary">Gasto com abastecimento</div>
+                    <span class="fs-5" id="resumo-gasto-abastecimento"
+                          th:text="${relatorio.mostrarAbastecimentos} ? |R$ ${#numbers.formatDecimal(relatorio.gastoComAbastecimento, 1, 'POINT', 2, 'COMMA')}| : '—'">R$ 0,00</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100">
+                    <div class="small text-secondary">Gasto com manutenção</div>
+                    <span class="fs-5" id="resumo-gasto-manutencao"
+                          th:text="${relatorio.mostrarManutencoes} ? |R$ ${#numbers.formatDecimal(relatorio.gastoComManutencao, 1, 'POINT', 2, 'COMMA')}| : '—'">R$ 0,00</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="card card-body h-100 border-primary">
+                    <div class="small text-secondary">Custo total</div>
+                    <span class="fs-5 fw-semibold" id="resumo-custo-total"
+                          th:text="|R$ ${#numbers.formatDecimal(relatorio.custoTotal, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</span>
+                </div>
+            </div>
+        </div>
+        <p class="small text-secondary">
+            Só manutenções concluídas entram no gasto com manutenção.
+        </p>
+
+        <div class="alert alert-secondary" role="alert" th:if="${relatorio.vazio}">
+            Nenhum lançamento encontrado para os filtros escolhidos.
+        </div>
+
+        <!-- Saídas -->
+        <section th:if="${relatorio.mostrarSaidas and !relatorio.vazio}" class="mb-4">
+            <h2 class="h5" id="lista-saidas">Saídas</h2>
+            <p class="text-secondary" th:if="${relatorio.saidas.isEmpty()}">Nenhuma saída encontrada.</p>
+            <div class="table-responsive" th:unless="${relatorio.saidas.isEmpty()}">
+                <table class="table table-sm align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Saída</th>
+                        <th scope="col">Devolução</th>
+                        <th scope="col">Veículo</th>
+                        <th scope="col">Motorista</th>
+                        <th scope="col" th:text="${logado.rotuloCcSingular}">Centro de custo</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="saida : ${relatorio.saidas}">
+                        <td th:text="${#temporals.format(saida.dataSaida, 'dd/MM/yyyy HH:mm')}">01/11/2026 07:30</td>
+                        <td>
+                            <span th:if="${saida.dataDevolucao}"
+                                  th:text="${#temporals.format(saida.dataDevolucao, 'dd/MM/yyyy HH:mm')}">01/11/2026 18:00</span>
+                            <span class="badge text-bg-warning" th:unless="${saida.dataDevolucao}">Em uso</span>
+                        </td>
+                        <td th:text="|${saida.veiculo.nome} (${saida.veiculo.placaFormatada})|">Caminhão (ABC-1D23)</td>
+                        <td th:text="${saida.usuario.nome}">Motorista</td>
+                        <td th:text="${saida.centroCusto.nome}">Cadastro</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Abastecimentos -->
+        <section th:if="${relatorio.mostrarAbastecimentos and !relatorio.vazio}"
+                 class="mb-4">
+            <h2 class="h5" id="lista-abastecimentos">Abastecimentos</h2>
+            <p class="text-secondary" th:if="${relatorio.abastecimentos.isEmpty()}">Nenhum abastecimento encontrado.</p>
+            <div class="table-responsive" th:unless="${relatorio.abastecimentos.isEmpty()}">
+                <table class="table table-sm align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Data</th>
+                        <th scope="col">Veículo</th>
+                        <th scope="col">Motorista</th>
+                        <th scope="col">Posto</th>
+                        <th scope="col" class="text-end">Km</th>
+                        <th scope="col" class="text-end">Litros</th>
+                        <th scope="col" class="text-end">Valor</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="abastecimento : ${relatorio.abastecimentos}">
+                        <td th:text="${#temporals.format(abastecimento.data, 'dd/MM/yyyy')}">01/11/2026</td>
+                        <td th:text="|${abastecimento.veiculo.nome} (${abastecimento.veiculo.placaFormatada})|">Caminhão (ABC-1D23)</td>
+                        <td th:text="${abastecimento.usuario.nome}">Motorista</td>
+                        <td th:text="${abastecimento.posto} ?: '—'">Posto</td>
+                        <td class="text-end"
+                            th:text="${#numbers.formatInteger(abastecimento.quilometragem, 1, 'POINT')}">12.345</td>
+                        <td class="text-end"
+                            th:text="${#numbers.formatDecimal(abastecimento.litros, 1, 'POINT', 3, 'COMMA')}">40,000</td>
+                        <td class="text-end"
+                            th:text="|R$ ${#numbers.formatDecimal(abastecimento.valor, 1, 'POINT', 2, 'COMMA')}|">R$ 250,00</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Manutenções -->
+        <section th:if="${relatorio.mostrarManutencoes and !relatorio.vazio}"
+                 class="mb-4">
+            <h2 class="h5" id="lista-manutencoes">Manutenções</h2>
+            <p class="text-secondary" th:if="${relatorio.manutencoes.isEmpty()}">Nenhuma manutenção encontrada.</p>
+            <div class="table-responsive" th:unless="${relatorio.manutencoes.isEmpty()}">
+                <table class="table table-sm align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Prevista</th>
+                        <th scope="col">Conclusão</th>
+                        <th scope="col">Veículo</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end">Custo</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="manutencao : ${relatorio.manutencoes}">
+                        <td th:text="${#temporals.format(manutencao.dataPrevista, 'dd/MM/yyyy')}">01/11/2026</td>
+                        <td th:text="${manutencao.dataConclusao} ? ${#temporals.format(manutencao.dataConclusao, 'dd/MM/yyyy')} : '—'">05/11/2026</td>
+                        <td th:text="|${manutencao.veiculo.nome} (${manutencao.veiculo.placaFormatada})|">Caminhão (ABC-1D23)</td>
+                        <td th:text="${manutencao.tipo.rotulo}">Preventiva</td>
+                        <td th:text="${manutencao.status.rotulo}">Concluída</td>
+                        <td class="text-end"
+                            th:text="${manutencao.custo} ? |R$ ${#numbers.formatDecimal(manutencao.custo, 1, 'POINT', 2, 'COMMA')}| : '—'">R$ 350,00</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <a th:href="@{/painel}" class="btn btn-link px-0 nao-imprimir">Voltar ao painel</a>
+
+</main>
+
+</body>
+</html>
