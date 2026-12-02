@@ -5,6 +5,7 @@ import com.gestaofacil.model.CentroCusto;
 import com.gestaofacil.repository.CentroCustoRepository;
 import com.gestaofacil.security.UsuarioAutenticado;
 import com.gestaofacil.service.CentroCustoService;
+import com.gestaofacil.service.MunicipiosDoBrasil;
 import com.gestaofacil.service.UnidadesFederativas;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,8 +18,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
 
 /**
  * Cadastro, consulta e edicao de centros de custo (#005).
@@ -54,11 +59,14 @@ public class CentroCustoController {
 
     private final CentroCustoRepository centroCustoRepository;
     private final CentroCustoService centroCustoService;
+    private final MunicipiosDoBrasil municipios;
 
     public CentroCustoController(CentroCustoRepository centroCustoRepository,
-                                 CentroCustoService centroCustoService) {
+                                 CentroCustoService centroCustoService,
+                                 MunicipiosDoBrasil municipios) {
         this.centroCustoRepository = centroCustoRepository;
         this.centroCustoService = centroCustoService;
+        this.municipios = municipios;
     }
 
     /* ==================================================================
@@ -133,6 +141,13 @@ public class CentroCustoController {
                          Model model) {
 
         CentroCusto centroCusto = buscarNaEmpresa(id, logado);
+
+        // #010-RN005: cadastro antigo, de quando a cidade era texto livre, com
+        // uma cidade que nao esta na lista. A tela avisa, e a caixa de cidade
+        // aparece sem nada escolhido: so salva depois de escolher na lista.
+        if (municipios.nomeOficial(centroCusto.getEstado(), centroCusto.getCidade()).isEmpty()) {
+            model.addAttribute("cidadeForaDaLista", centroCusto.getCidade());
+        }
 
         model.addAttribute("centroCustoForm", CentroCustoForm.deCentroCusto(centroCusto));
         return prepararFormulario(model, logado, "Editar " + logado.getRotuloCcSingular());
@@ -210,6 +225,28 @@ public class CentroCustoController {
     }
 
     /* ==================================================================
+       Municipios do estado (#010-RF02)
+       ================================================================== */
+
+    /**
+     * Os municipios de um estado, em JSON: ["Acrelândia", "Assis Brasil", ...].
+     *
+     * E o que a tela pede, pelo JavaScript cidade-por-estado.js, quando o
+     * Administrador troca o estado. A lista sai do arquivo que esta DENTRO do
+     * sistema (MunicipiosDoBrasil), nunca do IBGE (#010-RN006).
+     *
+     * @ResponseBody faz o Spring devolver a lista em JSON, em vez de procurar
+     * um template com esse nome. Nao tem dado de empresa nenhuma, mas fica
+     * dentro de /centros-de-custo/** e por isso so o Administrador alcanca.
+     * Sigla que nao existe devolve lista vazia.
+     */
+    @GetMapping("/municipios")
+    @ResponseBody
+    public List<String> municipiosDoEstado(@RequestParam(required = false) String estado) {
+        return municipios.doEstado(estado);
+    }
+
+    /* ==================================================================
        Regras que uma anotacao sozinha nao alcanca
        ================================================================== */
 
@@ -236,6 +273,16 @@ public class CentroCustoController {
         if (form.getEstado() != null && !UnidadesFederativas.valida(form.getEstado())) {
             resultado.rejectValue("estado", "estado.invalido",
                     "Escolha um estado da lista.");
+        }
+
+        // #010-RN002: a cidade precisa ser um municipio DESTE estado. Vale
+        // tambem para o que chegar montado fora da tela - o POST e texto vindo
+        // do navegador, como a sigla acima. Sem estado valido nao ha o que
+        // conferir: o erro ja esta no campo estado.
+        if (form.getCidade() != null && UnidadesFederativas.valida(form.getEstado())
+                && municipios.nomeOficial(form.getEstado(), form.getCidade()).isEmpty()) {
+            resultado.rejectValue("cidade", "cidade.foraDaLista",
+                    "Escolha uma cidade da lista de municípios do estado.");
         }
 
         if (form.getNome() != null
@@ -271,13 +318,20 @@ public class CentroCustoController {
      * formulario, e devolve o nome do template.
      *
      * O titulo chega pronto de quem chamou, ja com o rotulo da empresa
-     * ("Cadastrar Obra", "Editar Rota"). A lista de siglas vai para a caixa
-     * de selecao do estado - e o servidor confere de novo o que voltar dela.
+     * ("Cadastrar Obra", "Editar Rota"). Os estados e os municipios vao para
+     * as caixas de selecao - e o servidor confere de novo o que voltar delas.
      */
     private String prepararFormulario(Model model, UsuarioAutenticado logado, String titulo) {
         model.addAttribute("logado", logado);
         model.addAttribute("tituloDaTela", titulo);
-        model.addAttribute("estados", UnidadesFederativas.todas());
+        model.addAttribute("estados", UnidadesFederativas.comNomes());
+
+        // #010-RF02: a caixa de cidade ja chega preenchida com os municipios
+        // do estado do formulario (na edicao e quando a tela volta com erro).
+        // O JavaScript so busca uma lista nova quando o estado e trocado.
+        CentroCustoForm form = (CentroCustoForm) model.getAttribute("centroCustoForm");
+        model.addAttribute("municipios",
+                form == null ? List.of() : municipios.doEstado(form.getEstado()));
         return "centros-de-custo/formulario";
     }
 }

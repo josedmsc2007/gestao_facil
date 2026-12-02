@@ -19,27 +19,36 @@
 
                     <div class="mb-3">
                         <label for="novaSenha" class="form-label">Nova senha</label>
-                        <input type="password" id="novaSenha" th:field="*{novaSenha}"
-                               class="form-control form-control-lg"
-                               th:classappend="${#fields.hasErrors('novaSenha')} ? 'is-invalid'"
-                               autocomplete="new-password"
-                               minlength="8" required autofocus>
+                        <!-- #010-RF04: olho dentro do campo (fragmentos/senha.html).
+                             A mensagem de erro fica fora da div e com d-block,
+                             porque quem vem logo depois do campo agora e o botao. -->
+                        <div class="campo-senha">
+                            <input type="password" id="novaSenha" th:field="*{novaSenha}"
+                                   class="form-control form-control-lg"
+                                   th:classappend="${#fields.hasErrors('novaSenha')} ? 'is-invalid'"
+                                   autocomplete="new-password"
+                                   minlength="8" required autofocus>
+                            <button th:replace="~{fragmentos/senha :: olho}"></button>
+                        </div>
                         <!-- RN003: o minimo de 8 caracteres e conferido aqui e
                              no servidor. O aviso aparece antes de errar. -->
                         <div class="form-text">Use pelo menos 8 caracteres.</div>
-                        <div class="invalid-feedback"
+                        <div class="invalid-feedback d-block"
                              th:if="${#fields.hasErrors('novaSenha')}"
                              th:errors="*{novaSenha}">Erro</div>
                     </div>
 
                     <div class="mb-4">
                         <label for="confirmacaoSenha" class="form-label">Repita a nova senha</label>
-                        <input type="password" id="confirmacaoSenha" th:field="*{confirmacaoSenha}"
-                               class="form-control form-control-lg"
-                               th:classappend="${#fields.hasErrors('confirmacaoSenha')} ? 'is-invalid'"
-                               autocomplete="new-password"
-                               required>
-                        <div class="invalid-feedback"
+                        <div class="campo-senha">
+                            <input type="password" id="confirmacaoSenha" th:field="*{confirmacaoSenha}"
+                                   class="form-control form-control-lg"
+                                   th:classappend="${#fields.hasErrors('confirmacaoSenha')} ? 'is-invalid'"
+                                   autocomplete="new-password"
+                                   required>
+                            <button th:replace="~{fragmentos/senha :: olho}"></button>
+                        </div>
+                        <div class="invalid-feedback d-block"
                              th:if="${#fields.hasErrors('confirmacaoSenha')}"
                              th:errors="*{confirmacaoSenha}">Erro</div>
                     </div>
@@ -65,6 +74,8 @@
 <!-- #001.1-RF01: esta tela nao tem a barra do topo, que e quem normalmente
      grava o atalho. Quem chega aqui ja fez login com sucesso. -->
 <script th:replace="~{fragmentos/atalhos-empresa :: gravar(${logado})}"></script>
+
+<script th:src="@{/js/mostrar-senha.js}" defer></script>
 
 </body>
 </html>

@@ -57,35 +57,92 @@
                          th:errors="*{nome}">Erro</div>
                 </div>
 
-                <div class="row">
-                    <div class="col-12 col-sm-8 mb-3">
-                        <label for="cidade" class="form-label">Cidade</label>
-                        <input type="text" id="cidade" th:field="*{cidade}"
-                               class="form-control form-control-lg"
-                               th:classappend="${#fields.hasErrors('cidade')} ? 'is-invalid'"
-                               required>
-                        <div class="invalid-feedback" th:if="${#fields.hasErrors('cidade')}"
-                             th:errors="*{cidade}">Erro</div>
-                    </div>
+                <div class="mb-3">
+                    <label for="codigo" class="form-label">
+                        Código <span class="text-secondary fw-normal">(opcional)</span>
+                    </label>
+                    <!-- #010-RF08: um codigo escolhido pela propria empresa, livre.
+                         Nao precisa ser unico. -->
+                    <input type="text" id="codigo" th:field="*{codigo}"
+                           class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('codigo')} ? 'is-invalid'"
+                           maxlength="20" autocapitalize="none" spellcheck="false">
+                    <div class="form-text">Até 20 caracteres.</div>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('codigo')}"
+                         th:errors="*{codigo}">Erro</div>
+                </div>
 
-                    <div class="col-12 col-sm-4 mb-3">
+                <!--
+                    ESTADO E DEPOIS CIDADE (#010-RF01, RF02 e RN001).
+
+                    Cada caixa tem um campo de busca em cima. Os campos de busca
+                    nao tem "name": eles so filtram a caixa, e nada do que se
+                    digita neles e enviado. O que vai para o servidor e a opcao
+                    escolhida na caixa - e o servidor ainda confere se a cidade e
+                    um municipio daquele estado (RN002).
+
+                    A caixa de cidade ja chega com os municipios do estado do
+                    formulario. Quem troca a lista quando o estado muda e o
+                    js/cidade-por-estado.js.
+                -->
+                <div class="row">
+                    <div class="col-12 col-md-5 mb-3">
                         <label for="estado" class="form-label">Estado</label>
-                        <!-- Caixa de selecao em vez de campo de texto: assim
-                             nao entra "sp", "S.P." nem "XX" na coluna, e o
-                             relatorio por estado consegue agrupar. O servidor
-                             confere de novo a sigla que voltar daqui
-                             (UnidadesFederativas.valida). -->
+                        <input type="search" id="buscaEstado"
+                               class="form-control form-control-lg mb-2"
+                               placeholder="Buscar por nome ou sigla"
+                               aria-label="Buscar estado por nome ou sigla"
+                               autocomplete="off" autocapitalize="none" spellcheck="false">
                         <select id="estado" th:field="*{estado}"
                                 class="form-select form-select-lg"
                                 th:classappend="${#fields.hasErrors('estado')} ? 'is-invalid'"
                                 required>
-                            <option value="">UF</option>
-                            <option th:each="sigla : ${estados}"
-                                    th:value="${sigla}"
-                                    th:text="${sigla}">SP</option>
+                            <option value="">Escolha o estado</option>
+                            <option th:each="uf : ${estados}"
+                                    th:value="${uf.key}"
+                                    th:text="|${uf.key} — ${uf.value}|">SP — São Paulo</option>
                         </select>
                         <div class="invalid-feedback" th:if="${#fields.hasErrors('estado')}"
                              th:errors="*{estado}">Erro</div>
+                    </div>
+
+                    <div class="col-12 col-md-7 mb-3">
+                        <label for="cidade" class="form-label">Cidade</label>
+                        <input type="search" id="buscaCidade"
+                               class="form-control form-control-lg mb-2"
+                               placeholder="Buscar cidade"
+                               aria-label="Buscar cidade pelo nome"
+                               autocomplete="off" autocapitalize="none" spellcheck="false"
+                               th:disabled="${municipios.isEmpty()}">
+                        <!-- Desabilitada enquanto nao ha estado (RN001). Caixa
+                             desabilitada nao e enviada: sem estado, o servidor
+                             recebe a cidade vazia e pede para escolher. -->
+                        <select id="cidade" th:field="*{cidade}"
+                                class="form-select form-select-lg"
+                                th:classappend="${#fields.hasErrors('cidade')} ? 'is-invalid'"
+                                th:disabled="${municipios.isEmpty()}"
+                                th:data-endereco-municipios="@{/centros-de-custo/municipios}"
+                                required>
+                            <option value=""
+                                    th:text="${municipios.isEmpty()} ? 'Escolha o estado primeiro' : 'Escolha a cidade'">
+                                Escolha a cidade
+                            </option>
+                            <option th:each="municipio : ${municipios}"
+                                    th:value="${municipio}"
+                                    th:text="${municipio}">Campinas</option>
+                        </select>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('cidade')}"
+                             th:errors="*{cidade}">Erro</div>
+                        <!-- #010-RN005: cadastro antigo, de quando a cidade era
+                             digitada. Continua na lista, mas para salvar a
+                             edicao e preciso escolher a cidade aqui. -->
+                        <div class="alert alert-warning mt-2 mb-0" role="alert"
+                             th:if="${cidadeForaDaLista}">
+                            A cidade gravada antes,
+                            <strong th:text="${cidadeForaDaLista}">cidade</strong>,
+                            não está na lista de municípios. Escolha a cidade na
+                            lista para salvar.
+                        </div>
                     </div>
                 </div>
 
@@ -108,6 +165,8 @@
                     </a>
                 </div>
             </form>
+
+            <script th:src="@{/js/cidade-por-estado.js}" defer></script>
 
         </div>
     </div>

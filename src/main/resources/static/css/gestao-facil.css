@@ -50,6 +50,56 @@
 }
 
 /*
+   Olho de mostrar e ocultar a senha (#010-RF04 e RN013).
+
+   O botao fica DENTRO do campo, no canto direito, por cima dele
+   (position: absolute dentro da .campo-senha). O padding-right do campo
+   abre espaco para o texto nao passar por baixo do botao.
+
+   O botao tem 3rem (48px) de largura e a altura do campo: o tamanho minimo
+   recomendado para um alvo de toque no celular e por volta de 44px.
+*/
+.campo-senha {
+    position: relative;
+}
+
+.campo-senha > .form-control {
+    padding-right: 3.5rem;
+}
+
+/* Com erro, o Bootstrap poe um icone vermelho no canto direito do campo;
+   ele vai para a esquerda do olho em vez de ficar embaixo dele. */
+.campo-senha > .form-control.is-invalid {
+    padding-right: 5.5rem;
+    background-position: right 3.25rem center;
+}
+
+.botao-olho {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 3rem;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #6c757d;
+}
+
+.botao-olho:hover {
+    color: #212529;
+}
+
+.botao-olho:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -4px;
+    border-radius: 0.5rem;
+}
+
+/*
    Impressao do relatorio (#009-RF03).
 
    O botao Imprimir chama window.print(), e o navegador usa as regras

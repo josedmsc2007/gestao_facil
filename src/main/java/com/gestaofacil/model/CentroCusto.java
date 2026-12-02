@@ -95,6 +95,17 @@ public class CentroCusto {
     private String endereco;
 
     /**
+     * #010-RF08, RN028 e RN029: um codigo da propria empresa (o numero do
+     * contrato, por exemplo). Opcional e NAO unico: duas linhas podem ter o
+     * mesmo codigo, entao nao ha restricao no banco.
+     *
+     * A coluna nasceu depois da tabela. Como aceita nulo, o ddl-auto=update a
+     * cria sem problema, e os registros antigos ficam com ela vazia.
+     */
+    @Column(length = 20)
+    private String codigo;
+
+    /**
      * Regra 3 do projeto e #005-RN004: nada e apagado.
      *
      * A obra que terminou vira ativo = false: ela some das telas de
@@ -168,6 +179,14 @@ public class CentroCusto {
 
     public void setEndereco(String endereco) {
         this.endereco = endereco;
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        this.codigo = codigo;
     }
 
     public boolean isAtivo() {

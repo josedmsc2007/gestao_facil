@@ -4,11 +4,15 @@ import com.gestaofacil.controller.form.UsuarioForm;
 import com.gestaofacil.model.Empresa;
 import com.gestaofacil.model.Perfil;
 import com.gestaofacil.model.Usuario;
+import com.gestaofacil.model.UsoVeiculo;
 import com.gestaofacil.repository.EmpresaRepository;
+import com.gestaofacil.repository.UsoVeiculoRepository;
 import com.gestaofacil.repository.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 /**
  * Regras de negocio ligadas ao usuario.
@@ -41,17 +45,20 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final GeradorDeSenhaTemporaria geradorDeSenha;
     private final ControleDeTentativasService controleDeTentativas;
+    private final UsoVeiculoRepository usoVeiculoRepository;
 
     public UsuarioService(UsuarioRepository usuarioRepository,
                           EmpresaRepository empresaRepository,
                           PasswordEncoder passwordEncoder,
                           GeradorDeSenhaTemporaria geradorDeSenha,
-                          ControleDeTentativasService controleDeTentativas) {
+                          ControleDeTentativasService controleDeTentativas,
+                          UsoVeiculoRepository usoVeiculoRepository) {
         this.usuarioRepository = usuarioRepository;
         this.empresaRepository = empresaRepository;
         this.passwordEncoder = passwordEncoder;
         this.geradorDeSenha = geradorDeSenha;
         this.controleDeTentativas = controleDeTentativas;
+        this.usoVeiculoRepository = usoVeiculoRepository;
     }
 
     /**
@@ -169,10 +176,37 @@ public class UsuarioService {
      *
      * Quem confere as regras de quem PODE ser desativado (#003-RN014 e RN015)
      * e o controller, que tem a mensagem para explicar a recusa na tela.
+     *
+     * SAIDA EM ABERTO (#010-RF05, RN015 a RN017)
+     * Esta regra fica AQUI, e nao no controller, porque precisa ser conferida
+     * dentro da mesma transacao que grava, logo antes de gravar. Quem esta
+     * com um veiculo na rua nao e desativado: o veiculo ficaria EM_USO, preso
+     * a alguem que nao consegue mais entrar para devolver. O status do
+     * veiculo so muda pela devolucao (regra 2), nunca por aqui - entao a
+     * recusa nao mexe em nada, nem no usuario, nem no veiculo.
+     *
+     * A conferencia nao olha o perfil: na pratica so o Motorista registra
+     * saida, mas se um dia alguem com saida em aberto mudar de perfil, o
+     * veiculo continua preso do mesmo jeito.
+     *
+     * @throws DesativacaoRecusadaException com a mensagem pronta para a tela.
      */
     @Transactional
     public void desativar(Long usuarioId, Long empresaId) {
         Usuario usuario = buscarNaEmpresa(usuarioId, empresaId);
+
+        Optional<UsoVeiculo> saidaEmAberto = usoVeiculoRepository
+                .findByUsuarioIdAndEmpresaIdAndDataDevolucaoIsNull(usuarioId, empresaId);
+        if (saidaEmAberto.isPresent()) {
+            UsoVeiculo uso = saidaEmAberto.get();
+            throw new DesativacaoRecusadaException(
+                    "Não é possível desativar " + usuario.getNome() + ": há uma saída de"
+                            + " veículo em aberto (" + uso.getVeiculo().getNome() + ", placa "
+                            + uso.getVeiculo().getPlacaFormatada() + "), sem devolução"
+                            + " registrada. Encerre essa saída em \"Veículos em uso\" e"
+                            + " depois desative o funcionário.");
+        }
+
         usuario.setAtivo(false);
         usuarioRepository.save(usuario);
     }

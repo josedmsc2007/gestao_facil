@@ -37,7 +37,13 @@ public class CentroCustoForm {
     @Size(max = 120, message = "O nome deve ter no máximo 120 caracteres.")
     private String nome;
 
-    @NotBlank(message = "Informe a cidade.")
+    /**
+     * #010-RF02: o nome de um municipio do estado escolhido. Quem confere se
+     * ele existe naquele estado e o controller, pelo MunicipiosDoBrasil - a
+     * anotacao sozinha nao conhece a lista. O nome gravado e o oficial da
+     * lista, e nao o que veio daqui (RN004).
+     */
+    @NotBlank(message = "Escolha a cidade.")
     @Size(max = 80, message = "A cidade deve ter no máximo 80 caracteres.")
     private String cidade;
 
@@ -53,6 +59,13 @@ public class CentroCustoForm {
     /** Opcional (#005-RF01). */
     @Size(max = 200, message = "O endereço deve ter no máximo 200 caracteres.")
     private String endereco;
+
+    /**
+     * #010-RF08 e RN028: opcional, ate 20 caracteres. Em branco vira null
+     * (ver limpar), entao "nao informado" e sempre a mesma coisa no banco.
+     */
+    @Size(max = 20, message = "O código tem no máximo 20 caracteres.")
+    private String codigo;
 
     public CentroCustoForm() {
     }
@@ -71,6 +84,7 @@ public class CentroCustoForm {
         form.setCidade(centroCusto.getCidade());
         form.setEstado(centroCusto.getEstado());
         form.setEndereco(centroCusto.getEndereco());
+        form.setCodigo(centroCusto.getCodigo());
         return form;
     }
 
@@ -128,5 +142,13 @@ public class CentroCustoForm {
 
     public void setEndereco(String endereco) {
         this.endereco = limpar(endereco);
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        this.codigo = limpar(codigo);
     }
 }

@@ -25,6 +25,11 @@
         Nenhum veículo em uso neste momento.
     </div>
 
+    <!-- #010-RF03: pesquisa enquanto digita, so sobre as linhas desta tela. -->
+    <th:block th:unless="${usos.isEmpty()}">
+        <div th:replace="~{fragmentos/pesquisa :: barra('linhas-veiculos-em-uso')}"></div>
+    </th:block>
+
     <div class="table-responsive" th:unless="${usos.isEmpty()}">
         <table class="table align-middle">
             <thead>
@@ -37,7 +42,7 @@
                 <th scope="col"></th>
             </tr>
             </thead>
-            <tbody>
+            <tbody id="linhas-veiculos-em-uso">
             <tr th:each="uso : ${usos}">
                 <td>
                     <span th:text="${uso.veiculo.nome}">Nome do veículo</span>
@@ -54,7 +59,7 @@
                 <td th:text="${#temporals.format(uso.dataSaida, 'dd/MM/yyyy HH:mm')}">
                     01/10/2026 07:30
                 </td>
-                <td class="text-end">
+                <td data-pesquisa-ignorar class="text-end">
                     <!-- Este link so abre a tela de confirmacao; nada e
                          gravado por ele. -->
                     <a th:href="@{/veiculos-em-uso/{id}/encerrar(id=${uso.id})}"

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<!--
+    ============================================================
+    Barra de pesquisa das listagens (#010-RF03, RN007 a RN010).
+    ============================================================
+
+    COMO UMA TELA USA
+    1) O <tbody> da tabela ganha um id:   <tbody id="linhas-veiculos">
+    2) A celula dos botoes de cada linha ganha data-pesquisa-ignorar, para
+       que "editar" ou "desativar" nao combinem com todas as linhas.
+    3) Acima da tabela, uma linha:
+
+       <div th:replace="~{fragmentos/pesquisa :: barra('linhas-veiculos')}"></div>
+
+    O QUE A PESQUISA FAZ
+    Esconde, no navegador, as linhas que nao tem o texto digitado. Ela nao
+    vai ao servidor: so filtra o que a tela ja mostra, entao nunca mostra
+    registro de outra empresa nem muda dado nenhum (RN010). O campo nao tem
+    "name" e nao esta dentro de formulario: nada do que se digita e enviado.
+
+    Tela nova com lista que pode crescer ja nasce com esta linha (RN007).
+-->
+<body>
+
+<div th:fragment="barra(alvo)" class="mb-3 nao-imprimir">
+    <label class="visually-hidden" th:for="|pesquisa-${alvo}|">Pesquisar na lista</label>
+    <input type="search" th:id="|pesquisa-${alvo}|"
+           class="form-control form-control-lg"
+           placeholder="Pesquisar na lista"
+           autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+           th:data-pesquisa-alvo="${alvo}">
+    <!-- Aparece so quando nenhuma linha combina (RN009). role="status" faz o
+         leitor de tela anunciar a mensagem quando ela aparece. -->
+    <div class="alert alert-secondary mt-3 mb-0" role="status" hidden
+         data-pesquisa-vazia>Nenhum registro encontrado.</div>
+    <script th:src="@{/js/pesquisa-na-lista.js}" defer></script>
+</div>
+
+</body>
+</html>

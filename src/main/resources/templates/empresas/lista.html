@@ -55,6 +55,11 @@
         Nenhuma empresa cadastrada ainda.
     </div>
 
+    <!-- #010-RF03: pesquisa enquanto digita, so sobre as linhas desta tela. -->
+    <th:block th:unless="${empresas.isEmpty()}">
+        <div th:replace="~{fragmentos/pesquisa :: barra('linhas-empresas')}"></div>
+    </th:block>
+
     <div class="table-responsive" th:unless="${empresas.isEmpty()}">
         <table class="table align-middle">
             <thead>
@@ -66,7 +71,7 @@
                 <th scope="col"></th>
             </tr>
             </thead>
-            <tbody>
+            <tbody id="linhas-empresas">
             <tr th:each="empresa : ${empresas}">
                 <td>
                     <span th:text="${empresa.nome}">Nome da empresa</span>
@@ -92,7 +97,7 @@
                         carga inicial
                     </span>
                 </td>
-                <td>
+                <td data-pesquisa-ignorar>
                     <div class="d-flex flex-wrap gap-1 justify-content-end">
                         <a th:href="@{/empresas/{id}/editar(id=${empresa.id})}"
                            class="btn btn-sm btn-outline-primary">Editar</a>

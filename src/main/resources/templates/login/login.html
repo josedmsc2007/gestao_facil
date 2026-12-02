@@ -127,10 +127,15 @@
 
                     <div class="mb-4">
                         <label for="senha" class="form-label">Senha</label>
-                        <input type="password" id="senha" name="senha"
-                               class="form-control form-control-lg"
-                               autocomplete="current-password"
-                               required>
+                        <!-- #010-RF04: o olho dentro do campo mostra e oculta a
+                             senha. Ver fragmentos/senha.html. -->
+                        <div class="campo-senha">
+                            <input type="password" id="senha" name="senha"
+                                   class="form-control form-control-lg"
+                                   autocomplete="current-password"
+                                   required>
+                            <button th:replace="~{fragmentos/senha :: olho}"></button>
+                        </div>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-lg w-100">
@@ -150,6 +155,8 @@
 
     </div>
 </main>
+
+<script th:src="@{/js/mostrar-senha.js}" defer></script>
 
 </body>
 </html>

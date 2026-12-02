@@ -24,11 +24,14 @@ public class CentroCustoService {
 
     private final CentroCustoRepository centroCustoRepository;
     private final EmpresaRepository empresaRepository;
+    private final MunicipiosDoBrasil municipios;
 
     public CentroCustoService(CentroCustoRepository centroCustoRepository,
-                              EmpresaRepository empresaRepository) {
+                              EmpresaRepository empresaRepository,
+                              MunicipiosDoBrasil municipios) {
         this.centroCustoRepository = centroCustoRepository;
         this.empresaRepository = empresaRepository;
+        this.municipios = municipios;
     }
 
     /**
@@ -53,9 +56,10 @@ public class CentroCustoService {
         CentroCusto centroCusto = new CentroCusto(
                 empresa,
                 form.getNome(),
-                form.getCidade(),
+                cidadeOficial(form),
                 UnidadesFederativas.normalizada(form.getEstado()),
                 form.getEndereco());
+        centroCusto.setCodigo(form.getCodigo());
 
         return centroCustoRepository.save(centroCusto);
     }
@@ -73,9 +77,10 @@ public class CentroCustoService {
         CentroCusto centroCusto = buscarNaEmpresa(centroCustoId, empresaId);
 
         centroCusto.setNome(form.getNome());
-        centroCusto.setCidade(form.getCidade());
+        centroCusto.setCidade(cidadeOficial(form));
         centroCusto.setEstado(UnidadesFederativas.normalizada(form.getEstado()));
         centroCusto.setEndereco(form.getEndereco());
+        centroCusto.setCodigo(form.getCodigo());
 
         centroCustoRepository.save(centroCusto);
     }
@@ -138,6 +143,21 @@ public class CentroCustoService {
         }
         return centroCustoRepository.existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(
                 empresaId, nomeLimpo, idEmEdicao);
+    }
+
+    /**
+     * #010-RN002 e RN004: o nome OFICIAL do municipio, como esta na lista do
+     * IBGE, e nao o que veio do formulario. "sao paulo" e gravado
+     * "São Paulo".
+     *
+     * O controller ja recusou, com mensagem no campo, a cidade que nao e do
+     * estado. A excecao aqui e so a ultima barreira, para nenhum caminho
+     * novo gravar uma cidade fora da lista.
+     */
+    private String cidadeOficial(CentroCustoForm form) {
+        return municipios.nomeOficial(form.getEstado(), form.getCidade())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Cidade fora da lista de municípios do estado."));
     }
 
     /**

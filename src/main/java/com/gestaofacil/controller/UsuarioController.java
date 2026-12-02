@@ -6,6 +6,7 @@ import com.gestaofacil.model.Usuario;
 import com.gestaofacil.repository.UsuarioRepository;
 import com.gestaofacil.security.UsuarioAutenticado;
 import com.gestaofacil.service.ControleDeTentativasService;
+import com.gestaofacil.service.DesativacaoRecusadaException;
 import com.gestaofacil.service.UsuarioService;
 import com.gestaofacil.service.ValidadorDeCpf;
 import jakarta.validation.Valid;
@@ -262,7 +263,14 @@ public class UsuarioController {
             return "redirect:/usuarios";
         }
 
-        usuarioService.desativar(id, logado.getEmpresaId());
+        // #010-RF05: com saida de veiculo em aberto, o service recusa sem
+        // gravar nada. A mensagem ja vem pronta, com o caminho a seguir.
+        try {
+            usuarioService.desativar(id, logado.getEmpresaId());
+        } catch (DesativacaoRecusadaException recusa) {
+            atributos.addFlashAttribute("erro", recusa.getMessage());
+            return "redirect:/usuarios";
+        }
 
         atributos.addFlashAttribute("mensagem",
                 usuario.getNome() + " foi desativado e não consegue mais entrar. "

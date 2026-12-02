@@ -33,6 +33,11 @@
 
     <!-- table-responsive: no celular a tabela rola de lado em vez de espremer
          as colunas ate ficarem ilegiveis. -->
+    <!-- #010-RF03: pesquisa enquanto digita, so sobre as linhas desta tela. -->
+    <th:block th:unless="${veiculos.isEmpty()}">
+        <div th:replace="~{fragmentos/pesquisa :: barra('linhas-veiculos')}"></div>
+    </th:block>
+
     <div class="table-responsive" th:unless="${veiculos.isEmpty()}">
         <table class="table align-middle">
             <thead>
@@ -45,7 +50,7 @@
                 <th scope="col"></th>
             </tr>
             </thead>
-            <tbody>
+            <tbody id="linhas-veiculos">
             <tr th:each="veiculo : ${veiculos}">
                 <td>
                     <span th:text="${veiculo.nome}">Nome do veículo</span>
@@ -80,7 +85,7 @@
                           th:if="${veiculo.status.name() == 'INATIVO'}"
                           th:text="${veiculo.status.rotulo}">Inativo</span>
                 </td>
-                <td>
+                <td data-pesquisa-ignorar>
                     <!--
                         AS ACOES SOBRE O VEICULO.
 

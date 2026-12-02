@@ -21,8 +21,9 @@ entregues ao cliente e ao professor — não os edite.
 
 ## Estado atual
 
-**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007, #008 e #009, com 364 testes.**
-O #002 foi feito depois do #003, fora da ordem dos números.
+**Pronto: cards #001, #001.1, #003, #002, #004, #005, #006, #007, #008, #009 e a
+etapa 1 do #010, com 397 testes.** O #002 foi feito depois do #003, fora da
+ordem dos números.
 
 - **#001 e #001.1, login:** autenticação com isolamento por empresa, bloqueio
   por tentativas, logout, troca obrigatória de senha, aviso de tentativas
@@ -50,9 +51,11 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   em maiúsculas sem hífen, RENAVAM só com números e sempre com 11 dígitos,
   completando os zeros à esquerda dos documentos antigos
 - **#005, centros de custo** (`/centros-de-custo`, só Administrador): cadastro
-  e edição de nome, cidade, estado e endereço (opcional); desativação e
-  reativação pelo campo `ativo`. O estado é uma caixa de seleção com as 27
-  siglas (`service/UnidadesFederativas`), conferida de novo no servidor. As
+  e edição de nome, código e endereço (opcionais), estado e cidade;
+  desativação e reativação pelo campo `ativo`. O estado é uma caixa de
+  seleção com as 27 siglas (`service/UnidadesFederativas`, que também tem o
+  nome por extenso), conferida de novo no servidor. A cidade vem da lista do
+  IBGE (ver #010 abaixo). As
   telas não escrevem "Obra" em lugar nenhum: tudo vem de
   `logado.getRotuloCcSingular()` / `getRotuloCcPlural()` (regra 6). O nome é
   único por empresa (#005-RN006), contando ativos e inativos: a comparação
@@ -155,6 +158,34 @@ O #002 foi feito depois do #003, fora da ordem dos números.
   classe `nao-imprimir` some no papel (`gestao-facil.css`), e a lista
   `filtros-usados` fica no lugar do formulário. Botão "Relatórios" no
   `/painel`
+- **#010, melhorias, etapa 1** (RF01 a RF05 e RF08):
+  - **Estado e cidade** (RF01, RF02): no formulário do centro de custo vem
+    Estado e depois Cidade, cada caixa com um campo de busca em cima que a
+    filtra sem acento nem maiúsculas (`static/js/cidade-por-estado.js`). A
+    cidade fica desabilitada sem estado e é limpa ao trocar o estado. Os
+    municípios estão em `src/main/resources/dados/municipios.json`
+    (`{"UF": [nomes]}`, 5.571 municípios, baixado uma vez da API de
+    localidades do IBGE), lidos na subida por `service/MunicipiosDoBrasil`.
+    A tela chega com os municípios do estado do formulário e, ao trocar o
+    estado, pede `GET /centros-de-custo/municipios?estado=XX` (JSON, só
+    Administrador). O controller recusa cidade fora do estado
+    (`cidade.foraDaLista`) e o service grava o **nome oficial** da lista.
+    Cadastro antigo com cidade fora da lista aparece normal na listagem; a
+    edição mostra o aviso `cidadeForaDaLista` e só salva com uma cidade da
+    lista (RN005)
+  - **Código** (RF08): `centro_custo.codigo`, opcional, até 20, não único;
+    no formulário e numa coluna da lista
+  - **Pesquisa nas listagens** (RF03): usuários, veículos, centros de custo,
+    empresas, veículos em uso e manutenções. Só no navegador, sobre as
+    linhas que a tela já mostra (ver "Padrões")
+  - **Olho da senha** (RF04): login e os dois campos da troca obrigatória de
+    senha (ver "Padrões")
+  - **Desativar com saída em aberto** (RF05): `UsuarioService.desativar`
+    confere, dentro da transação e antes de gravar, se há saída em aberto do
+    usuário (qualquer perfil) e recusa com `DesativacaoRecusadaException`;
+    o `UsuarioController` põe a mensagem em `erro` e nada muda
+  - **Etapa 2, ainda não feita:** RF06 (login único em todo o sistema) e
+    RF07 (login direto, sem empresa no endereço)
 - **Carga inicial** (`config/CargaInicial`), em duas etapas independentes:
   - empresa reservada `gestao-facil` com três Operadores (`jose.lopes`,
     `victor.ruan`, `leonardo.silva`, senha `operador12345`, com troca
@@ -165,6 +196,9 @@ O #002 foi feito depois do #003, fora da ordem dos números.
 
 **Ainda não existe:**
 
+- #010-RF06 e RF07 (etapa 2 do #010): o login ainda é único só dentro da
+  empresa, e a empresa ainda vem do endereço ou do atalho
+- pesquisa no relatório (#009), que pode ter muitas linhas: não foi pedida
 - edição e exclusão de abastecimento
 - remoção de um anexo de manutenção sozinho: os anexos só saem junto com a
   manutenção excluída
@@ -182,15 +216,19 @@ para as telas dele.
 
 **Divergências a resolver com o PO:**
 
-- o #005 lista os campos do centro de custo sem `codigo`, que a versão antiga
-  do RF05 trazia como opcional. O código segue o card e **não** tem a coluna:
-  será feito no #010-RF08 (código opcional).
 - #009, decisões tomadas na implementação que o card não cobre:
   desmarcar os três tipos de lançamento é **recusado** com mensagem (e não
   tratado como "todos"); a caixa de motoristas lista só o perfil
   `MOTORISTA` (ativos e inativos); período informado pela metade é
   completado com o mês atual (só a inicial → final é o fim do mês atual);
   e o resumo mostra "—" nos números de uma lista que não aparece.
+
+**Resolvidas:** o `codigo` do centro de custo, que o #005 não trazia, entrou
+pelo #010-RF08.
+
+**Decisões tomadas no #010 que o card não cobre** (confirmar com o PO): a
+recusa de desativação confere saída em aberto de qualquer perfil, não só
+Motorista; o código do centro de custo não é normalizado além do `trim`.
 
 **Decisões aceitas pelo PO** (o código fica como está):
 
@@ -251,7 +289,9 @@ valor `INATIVO` do próprio `status` faz esse papel, e dois campos para a mesma
 informação acabariam se contradizendo.
 
 `centro_custo` nasceu no #005 com `empresa_id`, `nome`, `cidade`, `estado`,
-`endereco` (o único opcional) e `ativo`. Aqui o campo é um booleano, e não um
+`endereco` (opcional) e `ativo`; o #010 acrescentou `codigo` (opcional,
+até 20, sem restrição única). `cidade` continua texto: desde o #010 é o nome
+oficial de um município do IBGE, mas os cadastros antigos podem ter outro. Aqui o campo é um booleano, e não um
 status: centro de custo não tem situação calculada — ou está em uso, ou não
 está. `estado` guarda a sigla com 2 letras maiúsculas.
 
@@ -295,6 +335,7 @@ Colunas acrescentadas pelos cards às tabelas que já existiam:
 | `usuario` | `cnh`, `categoria_cnh`, `validade_cnh` | habilitação, obrigatória só para Motorista | #003 |
 | `empresa` | `ativa` | empresa inativa não aceita login (#002-RN013) | #002 |
 | `empresa` | `data_cadastro`, `cadastrada_por_id` | histórico: qual Operador cadastrou e quando. Nulos nas empresas da carga | #002 |
+| `centro_custo` | `codigo` | código livre da empresa, opcional (RN028); nulo nos antigos | #010 |
 
 As três colunas de `empresa` **não estavam no card #002**, que diz "nenhuma
 coluna nova é necessária". Sem elas, porém, não haveria como atender a RF06
@@ -345,6 +386,35 @@ restrição única, e o mesmo veículo entraria duas vezes. A mesma função
 normaliza na conferência de duplicidade e na gravação. A exceção é o nome do
 centro de custo, que aparece na tela e por isso não é gravado normalizado: lá
 só a **comparação** ignora a caixa (`existsByEmpresaIdAndNomeIgnoreCase`).
+
+**Valor que precisa estar numa lista oficial** (cidade do centro de custo):
+a lista vai como arquivo de dados em `src/main/resources/dados/`, lida uma
+vez por um `@Component` (`MunicipiosDoBrasil`). A comparação ignora acento,
+caixa e espaços (`Normalizer` NFD), e o que se grava é o nome oficial da
+lista, não o digitado.
+
+### Listagens, senhas e caixas com busca (#010)
+
+- **Toda listagem que pode crescer tem a barra de pesquisa** (#010-RN007):
+  o `<tbody>` ganha um `id`, a célula dos botões ganha
+  `data-pesquisa-ignorar` e, acima da tabela, dentro de
+  `<th:block th:unless="${lista.isEmpty()}">`, vai
+  `<div th:replace="~{fragmentos/pesquisa :: barra('id-do-tbody')}">`. O
+  `static/js/pesquisa-na-lista.js` esconde as linhas que não combinam e
+  mostra "Nenhum registro encontrado.". Não vai ao servidor: só filtra o que
+  a tela já mostra (RN010).
+- **Todo campo de senha tem o olho** (#010-RN011): input e
+  `<button th:replace="~{fragmentos/senha :: olho}">` dentro de
+  `<div class="campo-senha">`, e a tela carrega `js/mostrar-senha.js` uma
+  vez. A `invalid-feedback` fica fora da div, com `d-block`. O botão é
+  `type="button"`, sem `name`, e alterna o `aria-label` entre "Mostrar
+  senha" e "Ocultar senha".
+- **Caixa de seleção com busca**: um `<input type="search">` sem `name` em
+  cima do `<select>`; o JS recria as `<option>` que combinam (o iPhone
+  ignora `hidden` em `<option>`) e mantém a já escolhida.
+- **Recusa de desativação** sai do service como
+  `DesativacaoRecusadaException`, com a mensagem pronta, no molde da
+  `LancamentoRecusadoException`.
 
 ### Lançamentos (#006, e o modelo para #007 e #008)
 
